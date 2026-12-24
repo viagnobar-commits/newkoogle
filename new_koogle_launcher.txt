@@ -19,7 +19,9 @@ import time
 import threading
 from pathlib import Path
 
-BASE_DIR = Path(__file__).resolve().parent if "__file__" in globals() else Path.cwd()
+BASE_DIR = (Path(sys.executable).resolve().parent if getattr(sys, "frozen", False)
+            else Path(__file__).resolve().parent)
+START_TIMEOUT = 45 if getattr(sys, "frozen", False) else 15
 FILES = [
     "new_koogle_core.py",
     "new_koogle_hub.py",
@@ -76,11 +78,13 @@ def _launch_one(mod_id: str, py_name: str, port: int) -> bool:
     extra = ["--lan"] if lan_on else []
     if exe_p.exists():
         cmd = [str(exe_p), "--port", str(port), *extra]
-    elif py_p.exists():
+    elif py_p.exists() and not getattr(sys, "frozen", False):
         cmd = [sys.executable, str(py_p), "--port", str(port), *extra]
     else:
         return False
     env = os.environ.copy()
+    if getattr(sys, "frozen", False):
+        env["PYINSTALLER_RESET_ENVIRONMENT"] = "1"
     if lan_on:
         env["NK_LAN_MODE"] = "1"
     with socket.socket() as probe:
@@ -93,7 +97,7 @@ def _launch_one(mod_id: str, py_name: str, port: int) -> bool:
         print(f"[ERROR] {mod_id}: {exc}", flush=True)
         return False
     PROCS[mod_id] = proc
-    deadline = time.monotonic() + 8
+    deadline = time.monotonic() + START_TIMEOUT
     while time.monotonic() < deadline and proc.poll() is None:
         try:
             with socket.create_connection(('127.0.0.1', port), timeout=.2):
@@ -146,10 +150,15 @@ def main() -> None:
         sys.exit(0 if check_all() else 1)
     restore_from_txt()
     hub_exe = BASE_DIR / "new_koogle_hub.exe"
+    if getattr(sys, "frozen", False) and not hub_exe.is_file():
+        raise SystemExit("new_koogle_hub.exe missing")
     cmd = [str(hub_exe)] if hub_exe.exists() else [sys.executable, str(BASE_DIR / "new_koogle_hub.py")]
     if args.lan:
         cmd.append("--lan")
-    subprocess.Popen(cmd, cwd=str(BASE_DIR))
+    env = os.environ.copy()
+    if getattr(sys, "frozen", False):
+        env["PYINSTALLER_RESET_ENVIRONMENT"] = "1"
+    subprocess.Popen(cmd, cwd=str(BASE_DIR), env=env)
     print("New KOOGLE Hub started.")
 
 
