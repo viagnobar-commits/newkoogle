@@ -1,0 +1,192 @@
+# -*- coding: utf-8 -*-
+"""
+뉴 쿠글 (New KOOGLE) · 모듈 6 · 개인용 로컬 업데이트 & 주간/월간 이력 관리 (new_koogle_m6_updater.py, 포트 8896)
+================================================================================
+- 주간(7일) / 월간(30일) 최신 웹 문서 반영 주기 추적 및 알림
+- 스테이징 문법 검증(py_compile) -> 백업(_latest_good) -> 안전 교체 -> 원클릭 롤백
+================================================================================
+"""
+
+import argparse
+import json
+import os
+import py_compile
+import shutil
+import threading
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import urlsplit
+
+import new_koogle_core as core
+
+M6_VERSION = "2.1.0-final"
+DEFAULT_PORT = core.PORTS["m6"]
+SERVER_REF = {"server": None}
+
+
+def export_all_to_txt() -> dict:
+    """뉴 쿠글 전 모듈(.py)을 동일한 .txt 사본으로 일괄 생성/동기화합니다."""
+    exported = []
+    for p in sorted(core.BASE_DIR.glob("new_koogle_*.py")):
+        txt_p = p.with_suffix(".txt")
+        core.atomic_write_bytes(txt_p, p.read_bytes())
+        exported.append(txt_p.name)
+    return {"ok": True, "count": len(exported), "files": exported}
+
+
+def stage_and_apply_local(filename: str, new_code: str, note: str = "로컬 수동 업데이트") -> dict:
+    fname = Path(filename).name
+    if not fname.startswith("new_koogle_") or not fname.endswith(".py"):
+        return {"ok": False, "error": "new_koogle_*.py 형식의 파일만 업데이트할 수 있습니다."}
+    core.STAGING_DIR.mkdir(parents=True, exist_ok=True)
+    stg = core.STAGING_DIR / fname
+    core.atomic_write_bytes(stg, new_code.encode("utf-8"))
+    try:
+        py_compile.compile(str(stg), doraise=True)
+    except Exception as e:
+        return {"ok": False, "error": f"문법 검증 실패(적용 중단): {e}"}
+    target = core.BASE_DIR / fname
+    core.BACKUP_DIR.mkdir(parents=True, exist_ok=True)
+    if target.exists():
+        shutil.copy2(target, core.BACKUP_DIR / f"{fname}_latest_good")
+        shutil.copy2(target, core.BACKUP_DIR / f"{fname}_{time.strftime('%Y%m%d_%H%M%S')}.bak")
+    previous = target.read_bytes() if target.exists() else None
+    mirror = target.with_suffix(".txt")
+    previous_txt = mirror.read_bytes() if mirror.exists() else None
+    try:
+        core.atomic_write_bytes(target, stg.read_bytes())
+        core.atomic_write_bytes(mirror, target.read_bytes())
+    except Exception as e:
+        for path, old in ((target, previous), (mirror, previous_txt)):
+            if old is None:
+                path.unlink(missing_ok=True)
+            else:
+                core.atomic_write_bytes(path, old)
+        return {"ok": False, "error": f"교체 실패, 복구: {e}"}
+    pol = core.record_update_event(M6_VERSION, f"{fname} 업데이트: {note}")
+    return {"ok": True, "file": fname, "sha256": core.sha256_file(target)[:16], "policy": pol}
+
+
+def rollback_module(filename: str) -> dict:
+    fname = Path(filename).name
+    bak = core.BACKUP_DIR / f"{fname}_latest_good"
+    if not bak.exists():
+        return {"ok": False, "error": f"{fname}의 직전 정상 백업본이 없습니다."}
+    target = core.BASE_DIR / fname
+    try:
+        compile(bak.read_bytes(), fname, "exec")
+    except Exception as e:
+        return {"ok": False, "error": f"백업 문법 오류: {e}"}
+    core.atomic_write_bytes(target, bak.read_bytes())
+    core.atomic_write_bytes(target.with_suffix(".txt"), target.read_bytes())
+    return {"ok": True, "message": f"{fname} 및 .txt 사본을 직전 백업으로 롤백했습니다."}
+
+
+HTML_M6 = f"""<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>뉴 쿠글 · 모듈 6 업데이트</title>
+<style>{core.COMMON_CSS}</style></head><body><div class="wrap">
+<div class="topbar"><div class="row"><strong>🔄 뉴 쿠글 · 모듈 6 주간/월간 업데이트 & 버전업 (v{M6_VERSION})</strong></div>
+<div class="row"><button type="button" class="primary" onclick="exportTxt()">📄 전 모듈 .TXT 일괄 생성</button>
+<button type="button" onclick="document.getElementById('help-modal').hidden=false">📘 도우미(F1)</button>
+<label class="badge"><input id="tip-enabled" type="checkbox" checked> 풍선도움말</label></div></div>
+<div class="panel"><div id="pol-info" class="badge" style="display:block;margin-bottom:10px">로딩 중...</div>
+<div class="row" style="margin-bottom:10px;gap:8px;flex-wrap:wrap">
+  <select id="rb-file" style="padding:6px 10px">
+    <option value="new_koogle_m1_portal.py">모듈 1 · 통합 포털 (new_koogle_m1_portal.py)</option>
+    <option value="new_koogle_m3_care.py">모듈 3 · 재가요양센터 (new_koogle_m3_care.py)</option>
+    <option value="new_koogle_m4_music.py">모듈 4 · AI 음악 (new_koogle_m4_music.py)</option>
+    <option value="new_koogle_m5_security.py">모듈 5 · 철통 보안 (new_koogle_m5_security.py)</option>
+    <option value="new_koogle_hub.py">중앙 허브 (new_koogle_hub.py)</option>
+    <option value="new_koogle_core.py">공통 코어 (new_koogle_core.py)</option>
+  </select>
+  <button type="button" onclick="doRollback()" title="직전 정상 백업본(_latest_good)으로 복원하고 .txt 사본도 함께 되돌립니다.">↩ 직전 백업 롤백</button>
+</div>
+<strong>📜 최근 업데이트 이력 (7일/30일 철칙 기록)</strong>
+<div id="hist-box" style="margin-top:8px;font-size:12.5px"></div></div></div>
+<script>{core.COMMON_TIP_AND_HELP_JS}
+async function load(){{const d=await apiJson('/api/m6/state');const p=d.policy;document.getElementById('pol-info').textContent=`마지막 업데이트: ${{p.last_update_str}} | 주간(7일) 잔여: ${{p.weekly_remaining_days}}일 | 월간(30일) 잔여: ${{p.monthly_remaining_days}}일`;document.getElementById('hist-box').innerHTML=(p.history||[]).map(h=>`<div style="padding:4px 0;border-bottom:1px solid var(--line)">[${{h.ts}}] <b>${{h.ver}}</b> — ${{h.note}}</div>`).join('');}}
+async function exportTxt(){{const d=await apiJson('/api/m6/export_txt',{{method:'POST',headers:{{'Content-Type':'application/json'}},body:'{{}}'}});toast(`.TXT 사본 ${{d.count}}개 동기화 완료`);}}
+async function doRollback(){{const fn=document.getElementById('rb-file').value;if(!confirm(fn+' 파일을 직전 정상 백업본으로 롤백할까요?'))return;try{{const d=await apiJson('/api/m6/rollback',{{method:'POST',headers:{{'Content-Type':'application/json'}},body:JSON.stringify({{file:fn}})}});toast(d.message||'롤백 완료');load();}}catch(e){{toast(e.message);}}}}
+load();
+</script></body></html>"""
+
+
+class M6Handler(BaseHTTPRequestHandler):
+    def log_message(self, fmt, *args):
+        return
+
+    def _reply(self, code: int, body, ctype: str):
+        raw = body if isinstance(body, bytes) else str(body).encode("utf-8")
+        self.send_response(code)
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Content-Type", f"{ctype}; charset=utf-8")
+        self.send_header("Content-Length", str(len(raw)))
+        self.end_headers()
+        self.wfile.write(raw)
+
+    def _json(self, code: int, obj: dict, cookie: str = ""):
+        raw = json.dumps(obj, ensure_ascii=False).encode("utf-8")
+        self.send_response(code)
+        self.send_header("Cache-Control", "no-store")
+        if cookie:
+            self.send_header("Set-Cookie", cookie)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(raw)))
+        self.end_headers()
+        self.wfile.write(raw)
+
+    def do_GET(self):
+        if not core.check_localhost_request(self):
+            return self._json(403, {"ok": False, "error": "127.0.0.1 전용"})
+        p = urlsplit(self.path).path
+        if p == "/":
+            page = core.inject_help_and_tip(HTML_M6, "모듈 6 · 주간/월간 업데이트", [
+                "매주(7일) 최신 웹 문서 반영과 늦어도 월간(30일) 이내 버전업 주기를 추적합니다.",
+                "모든 수정 적용 전 py_compile 문법 검증과 _latest_good 자동 백업을 수행합니다.",
+                "상단에서 모듈을 고른 뒤 [↩ 직전 백업 롤백] 버튼을 누르면 직전 정상 백업본과 .txt 사본을 함께 복원합니다.",
+            ])
+            return self._reply(200, page, "text/html")
+        if p == "/api/m6/state":
+            return self._json(200, {"ok": True, "policy": core.get_update_policy_status()})
+        return self._json(404, {"ok": False, "error": "경로 없음"})
+
+    def do_POST(self):
+        if not core.check_localhost_request(self):
+            return self._json(403, {"ok": False, "error": "127.0.0.1 전용"})
+        p = urlsplit(self.path).path
+        try:
+            body = core.read_json_body(self)
+            if p == "/api/shutdown":
+                self._json(200, {"ok": True})
+                if SERVER_REF["server"]:
+                    threading.Thread(target=SERVER_REF["server"].shutdown, daemon=True).start()
+                return
+            if p == "/api/m6/export_txt":
+                return self._json(200, export_all_to_txt())
+            if p == "/api/m6/apply":
+                r = stage_and_apply_local(body.get("file", ""), body.get("code", ""), body.get("note", ""))
+                return self._json(200 if r.get("ok") else 400, r)
+            if p == "/api/m6/rollback":
+                r = rollback_module(body.get("file", ""))
+                return self._json(200 if r.get("ok") else 400, r)
+            return self._json(404, {"ok": False, "error": "지원하지 않는 API"})
+        except Exception as e:
+            return self._json(500, {"ok": False, "error": str(e)})
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description="뉴 쿠글 모듈 6")
+    ap.add_argument("--port", type=int, default=DEFAULT_PORT)
+    ap.add_argument("--lan", action="store_true")
+    args, _ = ap.parse_known_args()
+    if args.lan:
+        os.environ["NK_LAN_MODE"] = "1"
+    bind_h = core.get_bind_host()
+    srv = ThreadingHTTPServer((bind_h, args.port), M6Handler)
+    SERVER_REF["server"] = srv
+    print(f"New KOOGLE M6 v{M6_VERSION} listening on {bind_h or 'ALL'}:{args.port}")
+    srv.serve_forever()
+
+
+if __name__ == "__main__":
+    main()
