@@ -57,7 +57,7 @@ MODULE_REGISTRY = [
     {"id": "m3", "no": 3, "name": "모듈 3 · 재가요양센터 통합관리", "file": "new_koogle_m3_care.py", "port": 8893},
     {"id": "m4", "no": 4, "name": "모듈 4 · AI 음악 (0원 무료 + Lyria)", "file": "new_koogle_m4_music.py", "port": 8894},
     {"id": "m5", "no": 5, "name": "모듈 5 · 철통 보안·백신·무결성", "file": "new_koogle_m5_security.py", "port": 8895},
-    {"id": "m6", "no": 6, "name": "모듈 6 · 주간/월간 업데이트·버전업", "file": "new_koogle_m6_updater.py", "port": 8896},
+    {"id": "m6", "no": 6, "name": "모듈 6 · 전체 모듈 업데이트·버전 관리", "file": "new_koogle_m6_updater.py", "port": 8896},
 ]
 
 

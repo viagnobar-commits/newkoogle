@@ -19,9 +19,10 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 import new_koogle_core as core
+import new_koogle_updates as updates
 import new_koogle_rates as rates
 
-M6_VERSION = "39.7-test"
+M6_VERSION = "39.8-test"
 DEFAULT_PORT = core.PORTS["m6"]
 SERVER_REF = {"server": None}
 
@@ -86,10 +87,16 @@ def rollback_module(filename: str) -> dict:
 
 HTML_M6 = f"""<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>뉴 쿠글 · 모듈 6 업데이트</title>
 <style>{core.COMMON_CSS}</style></head><body><div class="wrap">
-<div class="topbar"><div class="row"><strong>🔄 뉴 쿠글 · 모듈 6 주간/월간 업데이트 & 버전업 (v{M6_VERSION})</strong></div>
+<div class="topbar"><div class="row"><strong>🔄 뉴 쿠글 · 모듈 6 전체 모듈 업데이트 (v{M6_VERSION})</strong></div>
 <div class="row"><button type="button" class="primary" onclick="exportTxt()">📄 전 모듈 .TXT 일괄 생성</button>
 <button type="button" onclick="document.getElementById('help-modal').hidden=false">📘 도우미(F1)</button>
 <label class="badge"><input id="tip-enabled" type="checkbox" checked> 풍선도움말</label></div></div>
+<div class="panel"><strong>공식 자료와 서명 설정</strong>
+<button class="primary" id="check-news" onclick="checkNews(true)">전체 확인</button>
+<p id="news-summary"></p>
+<div style="overflow:auto"><table><thead><tr><th>공식 자료</th><th>최근 성공</th><th>상태</th><th>최근 변경 감지</th></tr></thead><tbody id="news-rows"></tbody></table></div>
+<details><summary>설정 갱신 이력</summary><pre id="news-history"></pre></details>
+<small>문서 변경은 검토 알림입니다. 서명이 확인된 설정만 적용하며 프로그램과 개인 구독은 덮어쓰지 않습니다.</small></div>
 <div class="panel"><strong>장기요양 수가 · 제공일 자동 적용</strong>
 <button onclick="rateCheck()">지금 확인</button>
 <div id="rstate" style="white-space:pre-wrap;overflow-wrap:anywhere">확인 중</div></div>
@@ -97,6 +104,8 @@ HTML_M6 = f"""<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>
 <div class="row" style="margin-bottom:10px;gap:8px;flex-wrap:wrap">
   <select id="rb-file" style="padding:6px 10px">
     <option value="new_koogle_m1_portal.py">모듈 1 · 통합 포털 (new_koogle_m1_portal.py)</option>
+    <option value="new_koogle_m2_tv.py">모듈 2 · 스마트 TV</option>
+    <option value="new_koogle_m6_updater.py">모듈 6 · 업데이트</option>
     <option value="new_koogle_m3_care.py">모듈 3 · 재가요양센터 (new_koogle_m3_care.py)</option>
     <option value="new_koogle_m4_music.py">모듈 4 · AI 음악 (new_koogle_m4_music.py)</option>
     <option value="new_koogle_m5_security.py">모듈 5 · 철통 보안 (new_koogle_m5_security.py)</option>
@@ -108,6 +117,26 @@ HTML_M6 = f"""<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>
 <strong>📜 최근 업데이트 이력 (7일/30일 철칙 기록)</strong>
 <div id="hist-box" style="margin-top:8px;font-size:12.5px"></div></div></div>
 <script>{core.COMMON_TIP_AND_HELP_JS}
+async function checkNews(run=false){{
+ const btn=document.getElementById('check-news'), summary=document.getElementById('news-summary');
+ if(run)btn.disabled=true;
+ try{{
+ const d=await apiJson('/api/m6/news',run?{{method:'POST',headers:{{'Content-Type':'application/json'}},body:'{{}}'}}:{{}});
+ const s=d.state;
+ btn.disabled=s.busy||d.started;
+ summary.textContent=[btn.disabled?'조회 중':'',s.message||'확인 대기','설정 v'+s.revision,s.note,s.stage].filter(Boolean).join(' · ');
+ const root=document.getElementById('news-rows');root.replaceChildren();
+ for(const item of d.items){{
+ const tr=root.insertRow(),a=document.createElement('a');
+ a.href=item.url;a.target='_blank';a.rel='noopener noreferrer';a.textContent=item.label;a.style.color='#82b9ff';tr.insertCell().append(a);
+ const row=(s.sources||{{}})[item.id]||{{}};
+ for(const v of [row.success||'-',(row.result||'대기')+(row.token&&row.token.length<50?' · '+row.token:''),row.changed||'-'])tr.insertCell().textContent=v;
+ }}
+ document.getElementById('news-history').textContent=(s.history||[]).join('\\n');
+ if(d.started)setTimeout(()=>checkNews(),1000);
+ }}catch(e){{summary.textContent=e.message;btn.disabled=false;}}
+}}
+checkNews();setInterval(()=>checkNews(),10000);
 async function rateCheck(manual=true){{const out=document.getElementById('rstate');try{{
 const s=(await apiJson('/api/m6/rates',manual?{{method:'POST',headers:{{'Content-Type':'application/json'}},body:'{{}}'}}:{{}})).rates;
 out.textContent=[s.message||'첫 조회 대기','마지막 성공 '+(s.success||'없음')+' · 버전 '+(s.revision||0),s.law,s.notice,s.audit,...(s.tables||[]).map(t=>t.start+' '+t.notice+' '+t.source+' '+JSON.stringify(t.references||{{}}))].filter(Boolean).join('\\n');
@@ -119,6 +148,10 @@ async function doRollback(){{const fn=document.getElementById('rb-file').value;i
 load();
 </script></body></html>"""
 
+
+def news_state(started=False):
+    return {"ok":True,"state":updates.status(),"started":started,
+            "items":[{"id":k,"label":v[0],"url":v[1]} for k,v in updates.SOURCES.items()]}
 
 class M6Handler(BaseHTTPRequestHandler):
     def log_message(self, fmt, *args):
@@ -155,6 +188,8 @@ class M6Handler(BaseHTTPRequestHandler):
                 "상단에서 모듈을 고른 뒤 [↩ 직전 백업 롤백] 버튼을 누르면 직전 정상 백업본과 .txt 사본을 함께 복원합니다.",
             ])
             return self._reply(200, page, "text/html")
+        if p == "/api/m6/news":
+            return self._json(200, news_state())
         if p == "/api/m6/rates":
             return self._json(200, {"ok":True,"rates":rates.status()})
         if p == "/api/m6/state":
@@ -167,6 +202,14 @@ class M6Handler(BaseHTTPRequestHandler):
         p = urlsplit(self.path).path
         try:
             body = core.read_json_body(self)
+            if p == "/api/m6/news":
+                if self.client_address[0]!="127.0.0.1":
+                    return self._json(403, {"ok":False,"error":"로컬 전용"})
+                if not updates.LOCK.locked():
+                    threading.Thread(target=updates.refresh,args=(True,),daemon=True).start()
+                if not rates.LOCK.locked():
+                    threading.Thread(target=rates.refresh,args=(True,),daemon=True).start()
+                return self._json(200, news_state(True))
             if p == "/api/m6/rates":
                 if self.client_address[0]!="127.0.0.1":
                     return self._json(403, {"ok":False,"error":"로컬 전용"})
@@ -179,9 +222,10 @@ class M6Handler(BaseHTTPRequestHandler):
             if p == "/api/m6/export_txt":
                 return self._json(200, export_all_to_txt())
             if p == "/api/m6/apply":
-                r = stage_and_apply_local(body.get("file", ""), body.get("code", ""), body.get("note", ""))
-                return self._json(200 if r.get("ok") else 400, r)
+                return self._json(403, {"ok":False,"error":"웹에서 미서명 소스 적용은 중지되었습니다. 검증된 통합본을 사용하세요."})
             if p == "/api/m6/rollback":
+                if self.client_address[0]!="127.0.0.1" or not self.headers.get("Content-Type","").startswith("application/json"):
+                    return self._json(403, {"ok":False,"error":"로컬 전용"})
                 r = rollback_module(body.get("file", ""))
                 return self._json(200 if r.get("ok") else 400, r)
             return self._json(404, {"ok": False, "error": "지원하지 않는 API"})
@@ -200,6 +244,7 @@ def main() -> None:
     srv = ThreadingHTTPServer((bind_h, args.port), M6Handler)
     SERVER_REF["server"] = srv
     print(f"New KOOGLE M6 v{M6_VERSION} listening on {bind_h or 'ALL'}:{args.port}")
+    threading.Thread(target=updates.scheduler,daemon=True).start()
     threading.Thread(target=rates.scheduler,daemon=True).start()
     srv.serve_forever()
 

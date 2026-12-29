@@ -1,4 +1,5 @@
-# NEW KOOGLE v39.7 시험판
+# NEW KOOGLE v39.8 시험판
+모듈 6의 **전체 확인**에서 9개 자료 출처와 수가표를 조회합니다. [업데이트 설정·전자서명·버전 전환](updates/README.md)을 참고하세요. 인터넷 문서는 변경 알림에 쓰며, 검토한 설정만 자동 적용합니다.
 
 중앙 허브와 모듈 1~6을 한 PC에서 실행합니다. 기존 KOOGLE과 별도 프로젝트입니다. 로그인 없는 시험판이므로 외부에 포트를 공개하거나 실제 개인정보를 입력하지 마세요. 배포 라이선스는 권리자 확인 후 확정합니다.
 
@@ -7,7 +8,7 @@
 1. 저장소 ZIP을 새 폴더에 모두 풀고 Python 3.10 이상을 설치하고 저장소 루트에서 `python -m pip install -r requirements.txt`로 서명 검증 라이브러리를 설치합니다. 저장소에는 내장 Python이나 EXE가 없습니다.
 2. Windows에서는 00_START_WINDOWS.cmd를 실행합니다. Linux에서는 저장소 루트에서 bash new_koogle_start.sh 를 실행합니다.
 3. 실행 창을 유지한 채 http://127.0.0.1:8890/ 을 엽니다. 전체 실행은 1·3·4·5·6을 시작합니다. 스마트 TV는 모듈 2 탭에서 시작합니다. 종료 전 전체 중지를 누르세요.
-4. 통합본만 사용할 때는 python -m pip install cryptography 실행 후 NEW_KOOGLE_v39.7_All_Source.py 를 Python으로 실행하세요. --extract-only 옵션은 파일만 풉니다. 같은 이름의 TXT는 내용이 동일합니다.
+4. 통합본만 사용할 때는 python -m pip install cryptography 실행 후 NEW_KOOGLE_v39.8_All_Source.py 를 Python으로 실행하세요. --extract-only 옵션은 파일만 풉니다. 같은 이름의 TXT는 내용이 동일합니다.
 
 | 포트 | 기능 |
 |---|---|

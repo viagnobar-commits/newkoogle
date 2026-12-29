@@ -24,6 +24,12 @@ def load_presets(base_dir: str) -> list[dict]:
                 with open(preset_file, "r", encoding="utf-8") as f:
                     data = json.load(f)
                 if isinstance(data, list):
+                    from new_koogle_updates import setting
+                    channels=setting("m2")
+                    if channels:
+                        data.append({"id":"nk-reviewed","name":"검토된 추가 채널","kind":"channels",
+                            "description":"구독을 선택할 때만 추가합니다.",
+                            "channels":[dict(c,category="유튜브 뉴스",use_proxy=True) for c in channels]})
                     return data
             except Exception:
                 pass

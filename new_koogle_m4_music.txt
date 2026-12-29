@@ -29,6 +29,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, quote, urlsplit
 
 import new_koogle_core as core
+import new_koogle_updates as updates
 
 M4_VERSION = "2.4.1-player"
 DEFAULT_PORT = core.PORTS["m4"]
@@ -558,6 +559,9 @@ def generate_lyria_optimized(prompt: str = "", model_id: str = "", force_new: bo
     with LOCK:
         st = _load_state()
         mdl = model_id if model_id in LYRIA_MODELS else st.get("lyria_model", "lyria-3.5")
+        blocked=updates.setting("m4")
+        if "*" in blocked or mdl in blocked or mdl not in LYRIA_MODELS:
+            return {"ok":False,"error":"지원 종료 모델이거나 업데이트 서명이 유효하지 않습니다."}
         api_key = core.vault_decrypt(st.get("lyria_api_key_enc") or "").strip() or os.environ.get("GEMINI_API_KEY", "").strip()
         budget = float(st.get("lyria_daily_budget_usd") or 1.0)
         spent = float(st.get("lyria_spent_usd") or 0.0)

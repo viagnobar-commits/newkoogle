@@ -13,9 +13,10 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 import new_koogle_core as core
+import new_koogle_updates as updates
 import new_koogle_launcher as launcher
 
-HUB_VERSION = "39.7-test"
+HUB_VERSION = "39.8-test"
 DEFAULT_PORT = core.PORTS["hub"]
 STATE_PATH = core.BASE_DIR / "new_koogle_hub_state.json"
 LOCK = threading.Lock()
@@ -69,13 +70,15 @@ def start_one_module(mod_id: str) -> dict:
         ok = launcher.launch_one(target["id"], target["file"], target["port"])
         if not ok:
             return {"ok": False, "error": f"{target['name']} 실행에 실패했습니다."}
-        deadline = time.time() + 3.0
+        deadline = time.time() + updates.setting("hub")
         while time.time() < deadline:
             try:
                 with socket.create_connection(("127.0.0.1", target["port"]), timeout=0.2):
                     break
             except OSError:
                 time.sleep(0.1)
+        else:
+            return {"ok": False, "error":"시작 확인 시간 초과 · 포트를 확인하세요."}
     return {"ok": True, "module": target}
 
 

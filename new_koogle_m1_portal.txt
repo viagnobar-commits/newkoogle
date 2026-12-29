@@ -30,6 +30,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlsplit
 
 import new_koogle_core as core
+import new_koogle_updates as updates
 
 M1_VERSION = "2.5.7-v39.4"
 DEFAULT_PORT = core.PORTS["m1"]
@@ -661,7 +662,7 @@ def _extract_search_keywords(query: str) -> tuple[str, str]:
 
 from concurrent.futures import wait as _wait_web
 _WEB_POOL = ThreadPoolExecutor(max_workers=10, thread_name_prefix="web")
-_WEB_LIMIT = 5.0
+
 
 def search_public_web(query: str, limit: int = 20, site: str = "google", literal: bool = False, deadline=None) -> tuple[list[dict], str]:
     """선택 사이트(Edge/Yahoo/Google) + 위키백과 + Google뉴스 + DDG 병렬 검색."""
@@ -781,7 +782,7 @@ def search_public_web(query: str, limit: int = 20, site: str = "google", literal
     buckets = {}
     errs = []
     if deadline is None:
-        deadline = time.monotonic() + _WEB_LIMIT
+        deadline = time.monotonic() + updates.setting("m1")
     if time.monotonic() >= deadline:
         return [], "웹 검색 대기 시간 초과"
     futs = {_WEB_POOL.submit(fn): key for key, fn in jobs}
@@ -1055,7 +1056,7 @@ def search_logic_web(tree, site, limit=24, include_related=False):
     rejected_partial = set()
     notes = []
     with ThreadPoolExecutor(max_workers=2) as executor:
-        deadline = time.monotonic() + _WEB_LIMIT
+        deadline = time.monotonic() + updates.setting("m1")
         futures = {term: executor.submit(search_public_web, term, 20, site, True, deadline) for term in queries}
         for term in queries:
             try:
