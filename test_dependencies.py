@@ -181,7 +181,7 @@ class DependencyTests(unittest.TestCase):
         with patch.dict(os.environ,{},clear=True):
             n.prioritize({"vlc":("/some/folder/vlc.exe","VLC 3.0")})
             self.assertEqual(os.environ["NK_VLC_EXE"],"/some/folder/vlc.exe")
-            self.assertEqual(os.environ["PATH"].split(os.pathsep)[0],"/some/folder")
+            self.assertEqual(os.environ["PATH"].split(os.pathsep)[0],str(Path("/some/folder")))
 
 
 if __name__=="__main__":
