@@ -22,7 +22,7 @@ import new_koogle_core as core
 import new_koogle_updates as updates
 import new_koogle_rates as rates
 
-M6_VERSION = "40.0-test"
+M6_VERSION = "40.1"
 DEFAULT_PORT = core.PORTS["m6"]
 SERVER_REF = {"server": None}
 
@@ -93,6 +93,7 @@ HTML_M6 = f"""<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>
 <label class="badge"><input id="tip-enabled" type="checkbox" checked> 풍선도움말</label></div></div>
 <div class="panel"><strong>공식 자료 · 서명 설정 · 도움말</strong>
 <button class="primary" id="check-news" onclick="checkNews(true)">전체 확인</button>
+<a href="https://github.com/viagnobar-commits/newkoogle/releases/latest" target="_blank" rel="noopener noreferrer" title="Windows ZIP과 검증용 SHA256SUMS.txt를 확인합니다">정식 버전 다운로드</a> · <a href="https://github.com/viagnobar-commits/newkoogle/releases" target="_blank" rel="noopener noreferrer">이전 버전</a>
 <p id="news-summary"></p>
 <div style="overflow:auto"><table><thead><tr><th>공식 자료</th><th>최근 성공</th><th>상태</th><th>최근 변경 감지</th></tr></thead><tbody id="news-rows"></tbody></table></div>
 <details><summary>설정 갱신 이력</summary><pre id="news-history"></pre></details>
@@ -124,7 +125,7 @@ async function checkNews(run=false){{
  const d=await apiJson('/api/m6/news',run?{{method:'POST',headers:{{'Content-Type':'application/json'}},body:'{{}}'}}:{{}});
  const s=d.state;
  btn.disabled=s.busy||d.started;
- summary.textContent=[btn.disabled?'조회 중':'',s.message||'확인 대기','설정 v'+s.revision,s.note,s.stage,s.help].filter(Boolean).join(' · ');
+ summary.textContent=[btn.disabled?'조회 중':'',s.message||'확인 대기','설정 v'+s.revision,s.note,s.windows,s.stage,s.help].filter(Boolean).join(' · ');
  const root=document.getElementById('news-rows');root.replaceChildren();
  for(const item of d.items){{
  const tr=root.insertRow(),a=document.createElement('a');

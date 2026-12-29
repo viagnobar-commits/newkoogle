@@ -1,17 +1,26 @@
-# NEW KOOGLE v40.0 시험판
+# NEW KOOGLE v40.1
+
+[Windows 정식 배포 다운로드](https://github.com/viagnobar-commits/newkoogle/releases/latest) · [이전 버전](https://github.com/viagnobar-commits/newkoogle/releases) · [설치와 복구](RELEASE_NOTES.md)
+
+일반 사용자는 NEW_KOOGLE_Windows_v40.1.zip을 새 폴더에 풀고 new_koogle_launcher.exe를 실행합니다. 모듈 6의 전체 확인은 새 버전을 알려주며 자동으로 EXE를 실행하지 않습니다.
+
+### 개발자 배포 절차
+
+main에 RELEASE_VERSION을 변경해 푸시하면 테스트와 빌드를 거쳐 정식 발행합니다. 버전은 40.1과 같은 숫자 형식입니다. 다음 버전은 CLIENT_VERSION과 화면 버전, README, RELEASE_NOTES.md를 같이 갱신하세요. 통합 PY와 TXT는 빌드가 현재 코드에서 생성합니다. Actions 수동 실행은 기본적으로 빌드만 하며 publish를 선택해야 발행합니다. 기존 태그와 기존 릴리스는 덮어쓰지 않습니다. 업로드 실패 시 Releases 초안과 태그를 먼저 확인하세요. 발행 작업에만 contents 쓰기 권한을 부여합니다.
+
 [개발자 발행 관리 및 키 등록](PUBLISHER.md) · 일반 사용자는 발행 키 생성이 필요 없습니다.
 
 **F1**으로 현재 화면의 사용법을 열고 **Esc**로 닫습니다. 마우스를 올리거나 Tab으로 이동하면 한글 풍선 도움말이 표시됩니다. TV·리모컨·구독 관리에서도 도우미를 사용할 수 있습니다. [도움말 발행 및 갱신](updates/HELP.md)
 모듈 6의 **전체 확인**에서 9개 자료 출처와 수가표를 조회합니다. [업데이트 설정·전자서명·버전 전환](updates/README.md)을 참고하세요. 인터넷 문서는 변경 알림에 쓰며, 검토한 설정만 자동 적용합니다.
 
-중앙 허브와 모듈 1~6을 한 PC에서 실행합니다. 기존 KOOGLE과 별도 프로젝트입니다. 로그인 없는 시험판이므로 외부에 포트를 공개하거나 실제 개인정보를 입력하지 마세요. 배포 라이선스는 권리자 확인 후 확정합니다.
+중앙 허브와 모듈 1~6을 한 PC에서 실행합니다. 기존 KOOGLE과 별도 프로젝트입니다. 로그인 없는 프로그램이므로 외부에 포트를 공개하거나 실제 개인정보를 입력하지 마세요. 배포 라이선스는 권리자 확인 후 확정합니다.
 
 ## 실행 방법
 
 1. 저장소 ZIP을 새 폴더에 모두 풀고 Python 3.10 이상을 설치하고 저장소 루트에서 `python -m pip install -r requirements.txt`로 서명 검증 라이브러리를 설치합니다. 저장소에는 내장 Python이나 EXE가 없습니다.
 2. Windows에서는 00_START_WINDOWS.cmd를 실행합니다. Linux에서는 저장소 루트에서 bash new_koogle_start.sh 를 실행합니다.
 3. 실행 창을 유지한 채 http://127.0.0.1:8890/ 을 엽니다. 전체 실행은 1·3·4·5·6을 시작합니다. 스마트 TV는 모듈 2 탭에서 시작합니다. 종료 전 전체 중지를 누르세요.
-4. 통합본만 사용할 때는 python -m pip install cryptography 실행 후 NEW_KOOGLE_v40.0_All_Source.py 를 Python으로 실행하세요. --extract-only 옵션은 파일만 풉니다. 같은 이름의 TXT는 내용이 동일합니다.
+4. 통합본만 사용할 때는 python -m pip install cryptography 실행 후 NEW_KOOGLE_v40.1_All_Source.py 를 Python으로 실행하세요. --extract-only 옵션은 파일만 풉니다. 같은 이름의 TXT는 내용이 동일합니다.
 
 | 포트 | 기능 |
 |---|---|

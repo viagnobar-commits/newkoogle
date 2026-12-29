@@ -1,4 +1,4 @@
-# 뉴 쿠글 v40.0 개발자 발행 관리 시험판
+# 뉴 쿠글 v40.1 개발자 발행 관리
 
 1. 압축을 새 폴더에 모두 풉니다. Windows는 Python 3.10 이상(Tcl/Tk 포함)을 설치한 뒤 START_PUBLISHER.cmd를 두 번 클릭합니다. 암호화 모듈 설치 질문은 Y로 진행합니다. Linux는 Tk가 포함된 Python 환경에서 python3 -m pip install -r requirements.txt 후 python3 publisher.py를 실행합니다.
 2. 설정을 선택하고 키 생성을 누릅니다. 수가를 선택해 별도 키를 생성합니다. 기존 settings.pem 또는 rates.pem이 있으면 생성을 건너뜁니다. 도움말은 설정 키를 사용합니다. Windows의 %LOCALAPPDATA%\\NewKoogleKeys 또는 Linux의 ~/NewKoogleKeys에 저장합니다.

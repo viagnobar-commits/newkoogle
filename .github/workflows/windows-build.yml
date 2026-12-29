@@ -1,7 +1,15 @@
 name: NEW KOOGLE Windows Build
 
 on:
+  push:
+    branches: [main]
+    paths: [RELEASE_VERSION]
   workflow_dispatch:
+    inputs:
+      publish:
+        description: '정식 공개 발행 (main 전용)'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -12,9 +20,11 @@ jobs:
     timeout-minutes: 30
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
 
@@ -45,24 +55,93 @@ jobs:
             if ($LASTEXITCODE -ne 0) { exit 1 }
           }
 
-          Copy-Item tv_m2 dist/tv_m2 -Recurse
-          Copy-Item new_koogle_*.py dist/
-          Copy-Item nk_*.py dist/
-          Copy-Item README.md dist/
-          Copy-Item publisher_keys.json dist/
-
-      - name: Upload Windows package
-        uses: actions/upload-artifact@v4
-        with:
-          name: NEW-KOOGLE-Windows-v40.0-test
-          path: dist/
-          if-no-files-found: error
-
       - name: Build developer console separately
         run: python -m PyInstaller --noconfirm --onefile --windowed --distpath admin-dist --name NEW_KOOGLE_Publisher publisher.py
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
-          name: NEW-KOOGLE-Publisher-v40.0-test
+          name: NEW-KOOGLE-Publisher-developer
           path: admin-dist/NEW_KOOGLE_Publisher.exe
           if-no-files-found: error
+
+      - name: Verify keys and package client files
+        run: python package_release.py
+
+      - name: Check extracted client
+        shell: pwsh
+        run: |
+          $version = (Get-Content RELEASE_VERSION -Raw).Trim()
+          Expand-Archive -LiteralPath "release/NEW_KOOGLE_Windows_v$version.zip" -DestinationPath "client check"
+          & ".\client check\new_koogle_launcher.exe" --check
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          python "release/NEW_KOOGLE_v${version}_All_Source.py" --extract-only
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          Copy-Item RELEASE_VERSION,RELEASE_NOTES.md release/
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: NEW-KOOGLE-Windows
+          path: |
+            release/NEW_KOOGLE_*.zip
+            release/NEW_KOOGLE_*.py
+            release/NEW_KOOGLE_*.txt
+            release/SHA256SUMS.txt
+            release/RELEASE_VERSION
+            release/RELEASE_NOTES.md
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    if: github.repository == 'viagnobar-commits/newkoogle' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || inputs.publish)
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    concurrency:
+      group: newkoogle-official-release
+      cancel-in-progress: false
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: NEW-KOOGLE-Windows
+          path: release
+      - name: Check and publish versioned release
+        working-directory: release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          version=$(tr -d '\r\n' < RELEASE_VERSION)
+          [[ "$version" =~ ^[0-9]{1,3}\.[0-9]{1,3}(\.[0-9]{1,3})?$ ]]
+          tag="v$version"
+          files=("NEW_KOOGLE_Windows_$tag.zip" "NEW_KOOGLE_${tag}_All_Source.py" "NEW_KOOGLE_${tag}_All_Source.txt")
+          sha256sum "${files[@]}" | sort > expected
+          sort SHA256SUMS.txt | diff - expected
+          cmp "${files[1]}" "${files[2]}"
+          [[ "$(gh api "repos/$GH_REPO/commits/main" --jq .sha)" == "$GITHUB_SHA" ]]
+          tags=$(gh api "repos/$GH_REPO/git/matching-refs/tags/$tag" --jq '.[].ref')
+          if grep -Fxq "refs/tags/$tag" <<< "$tags"; then
+            echo "Tag already exists. Do not overwrite."
+            exit 1
+          fi
+          gh api --paginate "repos/$GH_REPO/releases?per_page=100" --jq '.[].tag_name' > versions
+          python3 - "$tag" <<'PY'
+          import re,sys
+          def key(tag):
+              return tuple(map(int,(tag[1:].split('.')+['0'])[:3]))
+          for old in open('versions').read().splitlines():
+              if re.fullmatch(r'v[0-9]+\.[0-9]+(?:\.[0-9]+)?',old) and key(old)>=key(sys.argv[1]):
+                  sys.exit("Version must increase")
+          PY
+          gh release create "$tag" "${files[@]}" SHA256SUMS.txt --target "$GITHUB_SHA" --title "NEW KOOGLE $tag" --notes-file RELEASE_NOTES.md --latest
+          gh release view "$tag" --json isDraft,isPrerelease,assets,url > published.json
+          python3 - "${files[@]}" SHA256SUMS.txt <<'PY'
+          import json,sys,pathlib
+          r=json.load(open("published.json"))
+          assert not r["isDraft"] and not r["isPrerelease"]
+          assert {a["name"]:a["size"] for a in r["assets"]}=={p:pathlib.Path(p).stat().st_size for p in sys.argv[1:]}
+          print(r["url"])
+          PY

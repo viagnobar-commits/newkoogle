@@ -23,6 +23,21 @@ SOURCES = {
 }
 DEFAULTS={"hub":3,"m1":5,"m2":[],"m4":[],"m5":[],"m6":7}
 LOCK=threading.Lock()
+CLIENT_VERSION="40.1"
+RELEASE_API="https://api.github.com/repos/viagnobar-commits/newkoogle/releases/latest"
+
+def windows_release():
+    release=json.loads(download(RELEASE_API))
+    tag=release["tag_name"]
+    require(re.fullmatch(r"v[0-9]{1,3}\.[0-9]{1,3}(?:\.[0-9]{1,3})?",tag)
+            and release["draft"] is False and release["prerelease"] is False,"배포 상태 오류")
+    names={a["name"] for a in release["assets"] if a["state"]=="uploaded" and a["size"]>0}
+    require({"NEW_KOOGLE_Windows_"+tag+".zip","SHA256SUMS.txt"}<=names,"배포 파일 미완성")
+    def parts(v):
+        return tuple(int(i) for i in (v.split(".")+["0"])[:3])
+    return ("새 Windows 버전 "+tag+" · 정식 버전 다운로드에서 확인" if parts(tag[1:])>parts(CLIENT_VERSION)
+            else "현재 v"+CLIENT_VERSION+" · 공개 버전 "+tag)
+
 
 def validate(data):
     require(set(data)-{"release"}=={"schema","revision","settings","reviewed","note"} and data["schema"]=="newkoogle/data-1" and data["reviewed"] is True,"검토된 설정만 허용")
@@ -174,6 +189,10 @@ def refresh(force=False):
                 state["message"]="갱신 실패 · 기존 설정 유지 ("+type(exc).__name__+")"
             import new_koogle_help as guide
             state["help"]=guide.check()
+            try:
+                state["windows"]=windows_release()
+            except Exception:
+                state["windows"]="정식 버전 확인 불가 · 기존 설치 유지"
             state["day"]=stamp
             state["history"]=([stamp+" "+state["message"]+" · "+state["help"]]+state.get("history",[]))[:30]
             core.atomic_write_json(path,state)

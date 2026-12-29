@@ -122,7 +122,7 @@ def main():
     import tkinter as tk
     from tkinter import ttk, filedialog as fd, simpledialog as sd, messagebox as mb
     root=tk.Tk()
-    root.title("뉴 쿠글 40.0  |  개발자 발행 관리")
+    root.title("뉴 쿠글 40.1  |  개발자 발행 관리")
     HOME.mkdir(mode=0o700,parents=True,exist_ok=True)
     log=HOME/"publisher.log"
     label=tk.StringVar(value="설정")
