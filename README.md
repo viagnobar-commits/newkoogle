@@ -1,5 +1,7 @@
 # NEW KOOGLE v40.1
 
+[뉴 쿠글 공식 홈페이지와 사용 설명서](https://viagnobar-commits.github.io/newkoogle/)
+
 [Windows 정식 배포 다운로드](https://github.com/viagnobar-commits/newkoogle/releases/latest) · [이전 버전](https://github.com/viagnobar-commits/newkoogle/releases) · [설치와 복구](RELEASE_NOTES.md)
 
 일반 사용자는 NEW_KOOGLE_Windows_v40.1.zip을 새 폴더에 풀고 new_koogle_launcher.exe를 실행합니다. 모듈 6의 전체 확인은 새 버전을 알려주며 자동으로 EXE를 실행하지 않습니다.
