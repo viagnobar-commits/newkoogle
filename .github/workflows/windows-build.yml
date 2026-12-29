@@ -41,7 +41,7 @@ jobs:
             "new_koogle_launcher"
           )
           foreach ($module in $modules) {
-            python -m PyInstaller --paths tv_m2 --noconfirm --onefile --name $module "$module.py"
+            python -m PyInstaller --add-data "publisher_keys.json:." --paths tv_m2 --noconfirm --onefile --name $module "$module.py"
             if ($LASTEXITCODE -ne 0) { exit 1 }
           }
 
@@ -49,10 +49,20 @@ jobs:
           Copy-Item new_koogle_*.py dist/
           Copy-Item nk_*.py dist/
           Copy-Item README.md dist/
+          Copy-Item publisher_keys.json dist/
 
       - name: Upload Windows package
         uses: actions/upload-artifact@v4
         with:
-          name: NEW-KOOGLE-Windows-v39.9-test
+          name: NEW-KOOGLE-Windows-v40.0-test
           path: dist/
+          if-no-files-found: error
+
+      - name: Build developer console separately
+        run: python -m PyInstaller --noconfirm --onefile --windowed --distpath admin-dist --name NEW_KOOGLE_Publisher publisher.py
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NEW-KOOGLE-Publisher-v40.0-test
+          path: admin-dist/NEW_KOOGLE_Publisher.exe
           if-no-files-found: error

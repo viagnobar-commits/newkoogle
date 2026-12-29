@@ -47,7 +47,8 @@ def validate(data):
 
 def verified(env):
     from new_koogle_m5_security import verify_rate_signature
-    key=(ROOT/"publisher.pub").read_text(encoding="ascii").strip()
+    key=core.publisher_key("settings",ROOT/"publisher.pub")
+    if not key: raise FileNotFoundError("발행 키 미등록")
     verify_rate_signature(key,canonical(env["data"]),env["signature"])
     return validate(env["data"])
 

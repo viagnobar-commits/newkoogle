@@ -60,6 +60,8 @@ def validate(data):
 def verify(env):
     pin=ROOT/"publisher.pub"
     key=env["key"]
+    trusted=core.publisher_key("rates",pin)
+    require(not trusted or trusted==key,"내장 발행 키 불일치")
     if pin.exists():
         require(pin.read_text().strip()==key,"발행 키 변경 차단")
     verify_rate_signature(key,canonical(env["data"]),env["signature"])
@@ -154,7 +156,7 @@ def refresh(force=False):
                 incoming=json.loads(download(FEED))
                 if incoming!={"status":"pending"} and not (ROOT/"publisher.pub").exists():
                     # Bootstrap via the separate maintainer-published public key.
-                    trusted=download(FEED.rsplit("/",1)[0]+"/publisher.pub").decode("ascii").strip()
+                    trusted=core.publisher_key("rates",ROOT/"publisher.pub") or download(FEED.rsplit("/",1)[0]+"/publisher.pub").decode("ascii").strip()
                     require(incoming["key"]==trusted,"등록 발행 키 불일치")
                 st["message"]=install(incoming)
                 st["success"]=d

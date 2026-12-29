@@ -25,7 +25,7 @@ from urllib.parse import urlsplit
 import new_koogle_core as core
 import new_koogle_rates as rates
 
-M3_VERSION = "39.9-test"
+M3_VERSION = "40.0-test"
 DEFAULT_PORT = core.PORTS["m3"]
 DB_PATH = core.BASE_DIR / "new_koogle_m3_care.sqlite3"
 LOCK = threading.Lock()

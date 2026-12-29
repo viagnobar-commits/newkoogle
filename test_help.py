@@ -37,6 +37,9 @@ class Controls(HTMLParser):
 
 class HelpTests(unittest.TestCase):
     def setUp(self):
+        trust=patch("new_koogle_core.TRUST_FILE",Path(__file__).with_name("unused-test-pins.json"))
+        trust.start()
+        self.addCleanup(trust.stop)
         tmp=tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         patcher=patch.object(u,"ROOT",Path(tmp.name))

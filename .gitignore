@@ -24,3 +24,8 @@ NEW_KOOGLE_v39_6_R3_Source/
 *.p12
 *.sqlite3*
 .nk_updates/
+
+*.pem
+NewKoogleKeys/
+publisher.log
+admin-dist/

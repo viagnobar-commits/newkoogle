@@ -22,7 +22,7 @@ import new_koogle_core as core
 import new_koogle_updates as updates
 import new_koogle_rates as rates
 
-M6_VERSION = "39.9-test"
+M6_VERSION = "40.0-test"
 DEFAULT_PORT = core.PORTS["m6"]
 SERVER_REF = {"server": None}
 

@@ -143,7 +143,8 @@ def validate(data):
 def verified(env):
     import new_koogle_updates as u
     from new_koogle_m5_security import verify_rate_signature
-    pub=(u.ROOT/"publisher.pub").read_text(encoding="ascii").strip()
+    pub=core.publisher_key("settings",u.ROOT/"publisher.pub")
+    if not pub: raise FileNotFoundError("발행 키 미등록")
     verify_rate_signature(pub,u.canonical(env["data"]),env["signature"])
     return validate(env["data"])
 
@@ -188,7 +189,7 @@ def check():
 def content():
     try:
         d=read()
-        return "v39.9 · 안내 "+str(d.get("revision","기본")),d.get("pages",{})
+        return "v40.0 · 안내 "+str(d.get("revision","기본")),d.get("pages",{})
     except Exception:
         return "도움말 검증 실패 · 기본 안내",{}
 

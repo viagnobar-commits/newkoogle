@@ -16,7 +16,7 @@ import new_koogle_core as core
 import new_koogle_updates as updates
 import new_koogle_launcher as launcher
 
-HUB_VERSION = "39.9-test"
+HUB_VERSION = "40.0-test"
 DEFAULT_PORT = core.PORTS["hub"]
 STATE_PATH = core.BASE_DIR / "new_koogle_hub_state.json"
 LOCK = threading.Lock()

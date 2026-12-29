@@ -474,3 +474,15 @@ def inject_help_and_tip(html_text: str, module_title: str, help_lines: list[str]
         html_text = html_text.replace("<head>", '<head><meta name="viewport" content="width=device-width, initial-scale=1">', 1)
     key = "hub" if "중앙 허브" in module_title else "m"+module_title.split()[1]
     return render(html_text,key,help_lines if key in ("m1","m4","m5") else [])
+
+TRUST_FILE=Path(__file__).with_name("publisher_keys.json")
+
+def publisher_key(kind, pin):
+    bundle=json.loads(TRUST_FILE.read_text(encoding="utf8")) if TRUST_FILE.exists() else {}
+    known=bundle.get(kind)
+    if pin.exists():
+        local=pin.read_text(encoding="ascii").strip()
+        if known and local!=known:
+            raise ValueError("내장 키와 기존 발행 키가 다릅니다.")
+        return local
+    return known
