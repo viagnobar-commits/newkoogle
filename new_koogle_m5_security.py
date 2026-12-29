@@ -22,7 +22,7 @@ from urllib.parse import urlsplit
 
 import new_koogle_core as core
 
-M5_VERSION = "39.8-test"
+M5_VERSION = "39.9-test"
 DEFAULT_PORT = core.PORTS["m5"]
 BASELINE_PATH = core.BASE_DIR / "new_koogle_m5_baseline.json"
 QUARANTINE_DIR = core.BASE_DIR / "new_koogle_quarantine"
@@ -84,7 +84,7 @@ def verify_modules_integrity(reset_baseline: bool = False) -> dict:
             cur_hashes[m["file"]] = core.sha256_file(p)
         else:
             missing.append(m["file"])
-    for name in ("new_koogle_updates.py", "new_koogle_rates.py", "new_koogle_launcher.py", "nk_windows_quickstart.py", "nk_dependencies.py", "tv_m2/server.py", "tv_m2/web/tv_page.py"):
+    for name in ("new_koogle_help.py", "new_koogle_updates.py", "new_koogle_rates.py", "new_koogle_launcher.py", "nk_windows_quickstart.py", "nk_dependencies.py", "tv_m2/server.py", "tv_m2/web/tv_page.py"):
         p = core.BASE_DIR / name
         if p.is_file():
             cur_hashes[name] = core.sha256_file(p)

@@ -22,7 +22,7 @@ import new_koogle_core as core
 import new_koogle_updates as updates
 import new_koogle_rates as rates
 
-M6_VERSION = "39.8-test"
+M6_VERSION = "39.9-test"
 DEFAULT_PORT = core.PORTS["m6"]
 SERVER_REF = {"server": None}
 
@@ -91,7 +91,7 @@ HTML_M6 = f"""<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>
 <div class="row"><button type="button" class="primary" onclick="exportTxt()">📄 전 모듈 .TXT 일괄 생성</button>
 <button type="button" onclick="document.getElementById('help-modal').hidden=false">📘 도우미(F1)</button>
 <label class="badge"><input id="tip-enabled" type="checkbox" checked> 풍선도움말</label></div></div>
-<div class="panel"><strong>공식 자료와 서명 설정</strong>
+<div class="panel"><strong>공식 자료 · 서명 설정 · 도움말</strong>
 <button class="primary" id="check-news" onclick="checkNews(true)">전체 확인</button>
 <p id="news-summary"></p>
 <div style="overflow:auto"><table><thead><tr><th>공식 자료</th><th>최근 성공</th><th>상태</th><th>최근 변경 감지</th></tr></thead><tbody id="news-rows"></tbody></table></div>
@@ -124,7 +124,7 @@ async function checkNews(run=false){{
  const d=await apiJson('/api/m6/news',run?{{method:'POST',headers:{{'Content-Type':'application/json'}},body:'{{}}'}}:{{}});
  const s=d.state;
  btn.disabled=s.busy||d.started;
- summary.textContent=[btn.disabled?'조회 중':'',s.message||'확인 대기','설정 v'+s.revision,s.note,s.stage].filter(Boolean).join(' · ');
+ summary.textContent=[btn.disabled?'조회 중':'',s.message||'확인 대기','설정 v'+s.revision,s.note,s.stage,s.help].filter(Boolean).join(' · ');
  const root=document.getElementById('news-rows');root.replaceChildren();
  for(const item of d.items){{
  const tr=root.insertRow(),a=document.createElement('a');
@@ -182,8 +182,8 @@ class M6Handler(BaseHTTPRequestHandler):
             return self._json(403, {"ok": False, "error": "127.0.0.1 전용"})
         p = urlsplit(self.path).path
         if p == "/":
-            page = core.inject_help_and_tip(HTML_M6, "모듈 6 · 주간/월간 업데이트", [
-                "매주(7일) 최신 웹 문서 반영과 늦어도 월간(30일) 이내 버전업 주기를 추적합니다.",
+            page = core.inject_help_and_tip(HTML_M6, "모듈 6 · 전체 모듈 업데이트", [
+                "전체 확인에서 최신 도움말, 설정, 수가와 문서 변경을 확인합니다.",
                 "모든 수정 적용 전 py_compile 문법 검증과 _latest_good 자동 백업을 수행합니다.",
                 "상단에서 모듈을 고른 뒤 [↩ 직전 백업 롤백] 버튼을 누르면 직전 정상 백업본과 .txt 사본을 함께 복원합니다.",
             ])

@@ -171,8 +171,10 @@ def refresh(force=False):
                 state["message"]="발행 공개 키 등록 필요 · 기존 설정 유지"
             except Exception as exc:
                 state["message"]="갱신 실패 · 기존 설정 유지 ("+type(exc).__name__+")"
+            import new_koogle_help as guide
+            state["help"]=guide.check()
             state["day"]=stamp
-            state["history"]=([stamp+" "+state["message"]]+state.get("history",[]))[:30]
+            state["history"]=([stamp+" "+state["message"]+" · "+state["help"]]+state.get("history",[]))[:30]
             core.atomic_write_json(path,state)
         old=state.get("sources",{})
         due=[]

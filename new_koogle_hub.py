@@ -16,7 +16,7 @@ import new_koogle_core as core
 import new_koogle_updates as updates
 import new_koogle_launcher as launcher
 
-HUB_VERSION = "39.8-test"
+HUB_VERSION = "39.9-test"
 DEFAULT_PORT = core.PORTS["hub"]
 STATE_PATH = core.BASE_DIR / "new_koogle_hub_state.json"
 LOCK = threading.Lock()
@@ -283,15 +283,15 @@ MANUAL_HTML = """<!doctype html>
     <tr><td><b>모듈 3 · 재가요양센터</b> (<code>new_koogle_m3_care.py</code>)</td><td>8893</td><td>제공일별 수가·한도 계산, 26개 평가지표, 서식 날짜 사슬 검증</td></tr>
     <tr><td><b>모듈 4 · AI 음악 스튜디오</b> (<code>new_koogle_m4_music.py</code>)</td><td>8894</td><td>한국 가요 12장르 작사·작곡(0원 WAV/MIDI), 오프라인·온라인 플레이어, 차와 음악</td></tr>
     <tr><td><b>모듈 5 · 철통 보안</b> (<code>new_koogle_m5_security.py</code>)</td><td>8895</td><td>YARA 패턴·샤논 엔트로피·헤더 위장 검사, URL 피싱/SSRF 차단, SHA-256 무결성 감시</td></tr>
-    <tr><td><b>모듈 6 · 업데이트 &amp; 롤백</b> (<code>new_koogle_m6_updater.py</code>)</td><td>8896</td><td>주간(7일)/월간(30일) 업데이트 추적, .TXT 일괄 동기화, 원클릭 직전 백업 롤백</td></tr>
+    <tr><td><b>모듈 6 · 업데이트 &amp; 롤백</b> (<code>new_koogle_m6_updater.py</code>)</td><td>8896</td><td>공식 자료·수가·도움말 확인 및 업데이트 추적, .TXT 일괄 동기화, 원클릭 직전 백업 롤백</td></tr>
   </table>
   <p><small>※ 모듈 2는 스마트 TV(On-Demand, 로컬 127.0.0.1:8892 전용)로 동작하며, 허브 전체 실행 시에는 트래픽 절약을 위해 자동 시작하지 않고 탭을 누를 때 실행됩니다.</small></p>
 
   <h2>2. 실행 방법 (PC 단독 &amp; 안드로이드 모바일 Wi-Fi)</h2>
   <ul>
     <li><b>리눅스 민트 (PC 단독 127.0.0.1)</b>: 터미널에서 <code>./new_koogle_start.sh</code> 실행</li>
-    <li><b>안드로이드 스마트폰 함께 쓰기 (같은 Wi-Fi)</b>: PC에서 <code>./new_koogle_start_mobile.sh</code> 실행 후, 허브 상단 초록색 배지(<code>📱 모바일 Wi-Fi: http://&lt;PC_IP&gt;:8890/</code>) 주소를 스마트폰 크롬 브라우저에 입력해 접속</li>
-    <li><b>Windows</b>: <code>new_koogle_start.bat</code> 더블클릭 (<code>new_koogle_build_exe.bat</code>로 .exe 빌드 가능)</li>
+    <li>TV와 수동 업데이트는 PC에서 사용하세요. 로그인 없는 시험판에 개인정보를 입력하지 마세요.</li>
+    <li>Windows 소스판은 Python과 requirements.txt의 패키지를 설치하고 00_START_WINDOWS.cmd를 실행합니다. EXE 묶음은 압축을 모두 푼 뒤 new_koogle_hub.exe를 실행합니다.</li>
     <li>로컬 실행 권장: 로그인 없이 바로 실행됩니다. 외부 인터넷에 직접 노출하지 마세요.</li>
   </ul>
 
@@ -305,6 +305,8 @@ MANUAL_HTML = """<!doctype html>
     <li><b>요약 엔진 &amp; 번역</b>: 기본 <b>0원 로컬 TextRank</b>로 동작하며, 필요 시 PC 내 무료 <b>Ollama</b> 또는 선택형 <b>Gemini API(gemini-3.5-flash-lite)</b>를 고를 수 있습니다. 상단 <b>[🌐 번역 안내]</b>로 기기 내 무료 한글 번역 방법을 확인합니다.</li>
   </ul>
 
+  <h3>📺 모듈 2 · 스마트 TV (8892)</h3>
+  <p>모듈 2를 직접 열고 편성표에서 채널을 선택합니다. TV 화면과 리모컨, 채널 구독 페이지마다 F1 안내가 있습니다. 개인 구독은 채널 목록 갱신과 분리됩니다.</p>
   <h3>🏥 모듈 3 · 재가요양센터 통합 관리 (8893)</h3>
   <ul>
     <li>수가 계산은 제공일 기준입니다. 2026년 내장 예시 외에는 서명된 해당 연도 표가 필요합니다. 모듈 6에서 갱신 상태를 확인하세요.</li>
@@ -322,7 +324,7 @@ MANUAL_HTML = """<!doctype html>
   <h3>🛡 모듈 5 · 철통 보안 (8895) &amp; 🔄 모듈 6 · 업데이트/롤백 (8896)</h3>
   <ul>
     <li><b>모듈 5</b>: URL 피싱/SSRF 안전 검사, 정적 YARA·엔트로피·실행 헤더 위장 탐지, 전 모듈 SHA-256 무결성 기준선 비교를 수행합니다.</li>
-    <li><b>모듈 6</b>: 주간(7일)/월간(30일) 업데이트 이력 관리, 전 모듈 <code>.TXT</code> 사본 동기화, 문제 발생 시 <b>[↩ 직전 백업 롤백]</b> 버튼으로 직전 정상 파일 복원을 지원합니다.</li>
+    <li>모듈 6의 전체 확인은 공식 자료, 수가, 설정 및 도움말을 조회합니다. 서명된 안내가 적용되면 열린 페이지를 새로고침하세요. 개인 편집 내용은 그대로 유지됩니다.</li>
   </ul>
 </main>
 
@@ -400,7 +402,8 @@ class HubHandler(BaseHTTPRequestHandler):
             return self._json(403, {"ok": False, "error": "127.0.0.1 전용"})
         p = urlsplit(self.path).path
         if p == "/manual":
-            return self._reply(200, MANUAL_HTML, "text/html")
+            from new_koogle_help import render
+            return self._reply(200, render(MANUAL_HTML,"manual"), "text/html")
         if p == "/":
             page = core.inject_help_and_tip(HTML_HUB, "뉴 쿠글 중앙 허브", [
                 "로컬 PC(127.0.0.1) 및 같은 Wi-Fi(--lan)에서 바로 실행하는 뉴 쿠글 통합 허브입니다.",

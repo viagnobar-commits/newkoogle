@@ -37,6 +37,7 @@ from core.transcoder import FFmpegTranscoder
 from web.remote_page import render_remote_html
 from web.subscribe_page import render_subscribe_html
 from web.tv_page import render_tv_html
+from new_koogle_help import render as render_help
 
 
 class TVServerContext:
@@ -105,14 +106,14 @@ def make_handler(ctx: TVServerContext):
 
             if path in ("/", "/tv"):
                 remote_url = f"http://{ctx.lan_ip}:{ctx.port}/remote"
-                html = render_tv_html(remote_url, ctx.state.pin)
+                html = render_help(render_tv_html(remote_url, ctx.state.pin),"m2")
                 self._send_bytes(200, "text/html; charset=utf-8", html.encode("utf-8"))
             elif path == "/remote":
-                self._send_bytes(200, "text/html; charset=utf-8", render_remote_html().encode("utf-8"))
+                self._send_bytes(200, "text/html; charset=utf-8", render_help(render_remote_html(),"remote").encode("utf-8"))
             elif path == "/subscribe":
                 ver = ctx.version_info.get("version", "5.0.0")
                 html = render_subscribe_html(ver, ctx.transcoder.is_available(), ctx.stream_resolver.get_status(), bool(ctx.config.get('live_only', True)))
-                self._send_bytes(200, "text/html; charset=utf-8", html.encode("utf-8"))
+                self._send_bytes(200, "text/html; charset=utf-8", render_help(html,"subscribe").encode("utf-8"))
             elif path == "/api/health":
                 self._send_json(200, {
                     "ok": True,

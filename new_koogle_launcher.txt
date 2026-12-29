@@ -26,6 +26,7 @@ FILES = [
     "new_koogle_core.py",
     "new_koogle_rates.py",
     "new_koogle_updates.py",
+    "new_koogle_help.py",
     "new_koogle_hub.py",
     "new_koogle_m1_portal.py",
     "new_koogle_m2_tv.py",

@@ -452,8 +452,6 @@ th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left}
 .modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.68);display:flex;align-items:center;justify-content:center;z-index:100}
 .modal-bg[hidden]{display:none}
 .modal-win{width:min(680px,95vw);max-height:88vh;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}
-#koogle-tip{position:fixed;z-index:9999;max-width:340px;background:#050a14;border:1px solid #4f8cff;border-radius:8px;padding:8px 11px;font-size:12px;line-height:1.45;pointer-events:none;opacity:0;transition:opacity .1s}
-#koogle-tip.show{opacity:1}
 .toast{position:fixed;right:14px;bottom:14px;background:#142342;border:1px solid var(--blue);padding:9px 13px;border-radius:9px;z-index:9999}
 """
 
@@ -468,29 +466,11 @@ async function apiJson(u,o){
   if(!r.ok||d.ok===false)throw Error(d.error||d.message||'요청 실패');
   return d;
 }
-document.addEventListener('mouseover',e=>{
-  const t=e.target.closest('[title]');const tip=document.getElementById('koogle-tip');const cb=document.getElementById('tip-enabled');
-  if(!tip)return;
-  if(!t||(cb&&!cb.checked)){tip.classList.remove('show');return;}
-  tip.textContent=t.getAttribute('title');
-  tip.style.left=Math.min(innerWidth-350,e.clientX+12)+'px';
-  tip.style.top=Math.min(innerHeight-90,e.clientY+12)+'px';
-  tip.classList.add('show');
-});
-document.addEventListener('keydown',e=>{if(e.key==='F1'){e.preventDefault();const hm=document.getElementById('help-modal');if(hm)hm.hidden=!hm.hidden;}});
 """
 
 def inject_help_and_tip(html_text: str, module_title: str, help_lines: list[str]) -> str:
+    from new_koogle_help import render
     if 'name="viewport"' not in html_text:
         html_text = html_text.replace("<head>", '<head><meta name="viewport" content="width=device-width, initial-scale=1">', 1)
-    items = "".join(f"<li style='margin-bottom:5px'>{html.escape(line)}</li>" for line in help_lines)
-    modal = (
-        f'<div id="help-modal" class="modal-bg" hidden onclick="if(event.target===this)this.hidden=true">'
-        f'<div class="modal-win"><div class="row" style="justify-content:space-between;margin-bottom:8px">'
-        f'<strong>📘 {html.escape(module_title)} 도우미 (F1)</strong>'
-        f'<button type="button" onclick="document.getElementById(\'help-modal\').hidden=true">닫기</button></div>'
-        f'<ul style="padding-left:18px;line-height:1.55;margin:0">{items}</ul>'
-        f'<div class="badge" style="margin-top:10px;display:block">로컬 실행 권장(127.0.0.1 / 선택형 --lan) · 로그인 없음 · 주간(7일)/월간(30일) 업데이트 철칙 적용</div>'
-        f'</div></div><div id="koogle-tip"></div>'
-    )
-    return html_text.replace("</body>", modal + "</body>") if "</body>" in html_text else (html_text + modal)
+    key = "hub" if "중앙 허브" in module_title else "m"+module_title.split()[1]
+    return render(html_text,key,help_lines if key in ("m1","m4","m5") else [])
