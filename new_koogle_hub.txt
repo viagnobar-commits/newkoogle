@@ -15,7 +15,7 @@ from urllib.parse import urlsplit
 import new_koogle_core as core
 import new_koogle_launcher as launcher
 
-HUB_VERSION = "2.2.2-R2"
+HUB_VERSION = "39.7-test"
 DEFAULT_PORT = core.PORTS["hub"]
 STATE_PATH = core.BASE_DIR / "new_koogle_hub_state.json"
 LOCK = threading.Lock()
@@ -277,7 +277,7 @@ MANUAL_HTML = """<!doctype html>
     <tr><td><b>중앙 허브</b> (<code>new_koogle_hub.py</code>)</td><td>8890</td><td>단일 통합 창에서 전 모듈 실행·전환·점검·.TXT 동기화·사용설명서 열기</td></tr>
     <tr><td><b>모듈 1 · 통합 포털</b> (<code>new_koogle_m1_portal.py</code>)</td><td>8891</td><td>병렬 웹 검색, 한글 키워드 다이렉트 수집, 5슬롯(A~E) 논리연산, 대화창 자동 설명</td></tr>
     <tr><td><b>모듈 2 · 스마트 TV</b> (<code>new_koogle_m2_tv.py</code>)</td><td>8892</td><td>실시간 HLS·유튜브 뉴스 TV 시청, 채널 구독 관리 (탭 클릭 시 On-Demand 로컬 실행)</td></tr>
-    <tr><td><b>모듈 3 · 재가요양센터</b> (<code>new_koogle_m3_care.py</code>)</td><td>8893</td><td>2026·2027(보험료율 0.9994%) 수가·한도 계산, 26개 평가지표, 서식 날짜 사슬 검증</td></tr>
+    <tr><td><b>모듈 3 · 재가요양센터</b> (<code>new_koogle_m3_care.py</code>)</td><td>8893</td><td>제공일별 수가·한도 계산, 26개 평가지표, 서식 날짜 사슬 검증</td></tr>
     <tr><td><b>모듈 4 · AI 음악 스튜디오</b> (<code>new_koogle_m4_music.py</code>)</td><td>8894</td><td>한국 가요 12장르 작사·작곡(0원 WAV/MIDI), 오프라인·온라인 플레이어, 차와 음악</td></tr>
     <tr><td><b>모듈 5 · 철통 보안</b> (<code>new_koogle_m5_security.py</code>)</td><td>8895</td><td>YARA 패턴·샤논 엔트로피·헤더 위장 검사, URL 피싱/SSRF 차단, SHA-256 무결성 감시</td></tr>
     <tr><td><b>모듈 6 · 업데이트 &amp; 롤백</b> (<code>new_koogle_m6_updater.py</code>)</td><td>8896</td><td>주간(7일)/월간(30일) 업데이트 추적, .TXT 일괄 동기화, 원클릭 직전 백업 롤백</td></tr>
@@ -304,7 +304,7 @@ MANUAL_HTML = """<!doctype html>
 
   <h3>🏥 모듈 3 · 재가요양센터 통합 관리 (8893)</h3>
   <ul>
-    <li><b>2026·2027 수가 &amp; 한도 계산</b>: 2026년 고시 및 <b>2027년 확정 기준(1·2등급 인상, 장기요양보험료율 0.9994%)</b> 전환 스위치로 방문요양(30~240분)·방문목욕·본인부담·중증가산을 즉시 계산합니다.</li>
+    <li>수가 계산은 제공일 기준입니다. 2026년 내장 예시 외에는 서명된 해당 연도 표가 필요합니다. 모듈 6에서 갱신 상태를 확인하세요.</li>
     <li><b>평가·서식·의무일정</b>: 고시 제2025-209호 26개 평가지표(0점 위험 필터), 반기·분기·연간 의무일정 체크, 5단계 법정서식 날짜 사슬 오류 검증을 제공합니다.</li>
     <li><b>수급자·직원 관리</b>: 요양보호사 처우개선(선임수당·장기근속·취약지역), 격년제 보수교육, 종결 1년 후 폐기예정일, 10년 감사 이력, 긴급 대직 추천 및 자연어 명령창을 지원합니다.</li>
   </ul>

@@ -54,7 +54,7 @@ MODULE_REGISTRY = [
     {"id": "hub", "no": 0, "name": "뉴 쿠글 중앙 허브", "file": "new_koogle_hub.py", "port": 8890},
     {"id": "m1", "no": 1, "name": "모듈 1 · 통합검색·웹문서·논리연산", "file": "new_koogle_m1_portal.py", "port": 8891},
     {"id": "m2", "no": 2, "name": "모듈 2 · 스마트 TV (On-Demand)", "file": "new_koogle_m2_tv.py", "port": 8892, "on_demand": True},
-    {"id": "m3", "no": 3, "name": "모듈 3 · 재가요양센터 2026 통합관리", "file": "new_koogle_m3_care.py", "port": 8893},
+    {"id": "m3", "no": 3, "name": "모듈 3 · 재가요양센터 통합관리", "file": "new_koogle_m3_care.py", "port": 8893},
     {"id": "m4", "no": 4, "name": "모듈 4 · AI 음악 (0원 무료 + Lyria)", "file": "new_koogle_m4_music.py", "port": 8894},
     {"id": "m5", "no": 5, "name": "모듈 5 · 철통 보안·백신·무결성", "file": "new_koogle_m5_security.py", "port": 8895},
     {"id": "m6", "no": 6, "name": "모듈 6 · 주간/월간 업데이트·버전업", "file": "new_koogle_m6_updater.py", "port": 8896},

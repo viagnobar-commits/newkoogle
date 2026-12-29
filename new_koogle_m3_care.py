@@ -1,11 +1,11 @@
 # -*- coding: utf-8 -*-
 """
-뉴 쿠글 (New KOOGLE) · 모듈 3 · 재가요양센터 2026~2027 통합 관리 (new_koogle_m3_care.py, 포트 8893)
+뉴 쿠글 (New KOOGLE) · 모듈 3 · 재가요양센터 제공일별 통합 관리 (new_koogle_m3_care.py, 포트 8893)
 ================================================================================
 - 개인 전용 로컬 호스트(127.0.0.1:8893) 단독 실행 · 수급자/직원 데이터 외부 전송 금지
 - 2026년 고시 기준 등급별 월 한도액 · 방문요양(30~240분)/방문목욕 수가 · 본인부담(15%/9%/6%/0%)
   * 중증(1·2등급) 가산(방문요양 시간당 2,000원·일 최대 6,000원 / 방문목욕 1인 3,000원·2인 6,000원)
-  * 2027년 의결안(1·2등급 월 한도액 인상) 전환 스위치 지원
+  * 시행일과 서명을 확인한 수가표만 사용
 - 고시 제2025-209호 2026년 개편 평가지표 4개 영역 26개 지표 · 부분점수 폐지(0점위험 필터) · 면담 표본 인원 계산
 - 2026 반기(5종)·분기(2종)·연간/격년 의무일정 알림 & 완료체크 · 5단계 법정서식 날짜 & 0점 연동 사슬 검사
 - 로컬 수급자/직원 관리 · 요양보호사 처우개선(선임수당·장기근속장려금·취약지역) & 보수교육 격년제 · 5년 보존 · 종결 1년 폐기 · 10년 감사 이력 · 긴급 대직 매칭 · 자연어 창
@@ -23,8 +23,9 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlsplit
 
 import new_koogle_core as core
+import new_koogle_rates as rates
 
-M3_VERSION = "2.3.1-updated"
+M3_VERSION = "39.7-test"
 DEFAULT_PORT = core.PORTS["m3"]
 DB_PATH = core.BASE_DIR / "new_koogle_m3_care.sqlite3"
 LOCK = threading.Lock()
@@ -34,20 +35,6 @@ SERVER_REF = {"server": None}
 MONTHLY_LIMITS_2026 = {
     "1등급": 2_512_900,
     "2등급": 2_331_200,
-    "3등급": 1_528_200,
-    "4등급": 1_409_700,
-    "5등급": 1_208_900,
-    "인지지원등급": 676_320,
-}
-
-# 2027년 장기요양보험료율 확정 (2026.12.22 국무회의 의결, 2027.01.01 시행)
-INSURANCE_RATE_2026 = "0.9448%"
-INSURANCE_RATE_2027 = "0.9994% (전년 대비 +5.78%, 건보료 대비 13.90%)"
-
-# 2027년 기준(2026.10.30 위원회 의결 · 2026.12.22 국무회의 보험료율 확정): 1·2등급 인상 확정, 3~5등급/인지지원등급은 1차 고시 확인 전 2026년 기준 유지
-MONTHLY_LIMITS_2027 = {
-    "1등급": 2_891_400,
-    "2등급": 2_682_300,
     "3등급": 1_528_200,
     "4등급": 1_409_700,
     "5등급": 1_208_900,
@@ -234,27 +221,22 @@ def _log_audit(action: str, detail: str) -> None:
         conn.commit()
 
 
-def calc_staff_allowances(years_service: float, birth_year: int, senior_edu: bool, rural_area: bool, monthly_hours: int, check_year: int = 2026) -> dict:
+def calc_staff_allowances(years_service: float, birth_year: int, senior_edu: bool, rural_area: bool, monthly_hours: int, check_year=None) -> dict:
     """2026년 7월 시행 요양보호사 처우개선 수당(방문형 기준) 및 격년제 보수교육 대상 판별."""
     yrs = max(0.0, float(years_service or 0.0))
-    if yrs >= 7.0:
-        longevity = 150_000
-        longevity_band = "7년 이상(방문형 15만·입소형 18만)"
-    elif yrs >= 5.0:
-        longevity = 130_000
-        longevity_band = "5~7년 미만(방문형 13만·입소형 16만)"
-    elif yrs >= 3.0:
-        longevity = 110_000
-        longevity_band = "3~5년 미만(방문형 11만·입소형 14만)"
-    elif yrs >= 1.0:
-        longevity = 50_000
-        longevity_band = "1~3년 미만(신설 5만)"
-    else:
-        longevity = 0
-        longevity_band = "1년 미만(미대상)"
-
-    senior_pay = 150_000 if (yrs >= 5.0 and senior_edu) else 0
-    rural_pay = 50_000 if (rural_area and int(monthly_hours or 0) >= 60) else 0
+    check_year=check_year or rates.today().year
+    try:
+        day,row=rates.select()
+        pay=(row or {}).get("staff_pay")
+        if not row and day.year==2026 and day.month>=7:
+            pay={"1":50000,"3":110000,"5":130000,"7":150000,"senior":150000,"rural":50000}
+    except Exception:
+        pay=None
+    band=next((n for n in (7,5,3,1) if yrs>=n),0)
+    longevity=pay[str(band)] if pay and band else 0
+    longevity_band=f"{band}년 이상" if pay else "수당표 미확인"
+    senior_pay=pay["senior"] if pay and yrs>=5 and senior_edu else 0
+    rural_pay=pay["rural"] if pay and rural_area and int(monthly_hours or 0)>=60 else 0
     total_allowance = longevity + senior_pay + rural_pay
     by = int(birth_year or 1970)
     edu_due = (by % 2) == (check_year % 2)
@@ -263,7 +245,7 @@ def calc_staff_allowances(years_service: float, birth_year: int, senior_edu: boo
         "longevity_band": longevity_band,
         "senior_pay": senior_pay,
         "rural_pay": rural_pay,
-        "total_allowance": total_allowance,
+        "total_allowance": total_allowance if pay else None,
         "edu_due": edu_due,
         "edu_note": f"{check_year}년 보수교육 대상({'짝수' if check_year % 2 == 0 else '홀수'} 출생연도 8시간)" if edu_due else f"{check_year}년 보수교육 비대상(차기 연도)",
     }
@@ -278,21 +260,34 @@ def calculate_care_fee(
     extra_rate_pct: float = 0.0,
     severe_add: bool = False,
     bath_workers: int = 2,
-    year: str = "2026",
+    year=None, service_date=None,
 ) -> dict:
-    yr = "2027" if str(year) == "2027" else "2026"
-    limits_map = MONTHLY_LIMITS_2027 if yr == "2027" else MONTHLY_LIMITS_2026
-    limit = limits_map.get(grade, limits_map["4등급"])
+    try:
+        day, row = rates.select(year, service_date)
+    except ValueError as e:
+        return {"ok":False, "error":str(e)}
+    except Exception:
+        return {"ok":False, "error":"수가표 검증 실패 · 모듈 6을 확인하세요."}
+    yr = str(day.year)
+    limits_map = row["limits"] if row else MONTHLY_LIMITS_2026
+    bath = row["bath"] if row else VISIT_BATH_FEE_2026
+    care = {int(k):v for k,v in row["care"].items()} if row else VISIT_CARE_FEE_2026
+    adds = row["extra"] if row else {"60":2000,"120":4000,"180":6000,"bath_worker":3000}
+    if grade not in limits_map or copay_type not in COPAY_RATES:
+        return {"ok":False,"error":"등급 또는 부담 유형을 확인하세요."}
+    if service_type not in bath and (service_type!="방문요양" or minutes not in care):
+        return {"ok":False,"error":"지원되지 않는 서비스 또는 시간입니다."}
+    limit = limits_map[grade]
     cnt = max(1, min(31, int(sessions_per_month or 20)))
 
-    is_bath = service_type in VISIT_BATH_FEE_2026
+    is_bath = service_type in bath
     if is_bath:
-        base_unit = VISIT_BATH_FEE_2026[service_type]
+        base_unit = bath[service_type]
         unit_desc = service_type
         used_mins = 60
     else:
-        used_mins = min(VISIT_CARE_FEE_2026.keys(), key=lambda m: abs(m - int(minutes or 180)))
-        base_unit = VISIT_CARE_FEE_2026[used_mins]
+        used_mins = min(care.keys(), key=lambda m: abs(m - int(minutes or 180)))
+        base_unit = care[used_mins]
         unit_desc = f"방문요양 {used_mins}분"
 
     extra = max(0.0, min(60.0, float(extra_rate_pct or 0.0)))
@@ -305,34 +300,34 @@ def calculate_care_fee(
     if severe_add and grade in ("1등급", "2등급"):
         if is_bath:
             w = 2 if int(bath_workers or 2) >= 2 else 1
-            severe_unit_add = 3_000 * w
+            severe_unit_add = adds["bath_worker"] * w
         else:
             if used_mins >= 180:
-                severe_unit_add = 6_000
+                severe_unit_add = adds["180"]
             elif used_mins >= 120:
-                severe_unit_add = 4_000
+                severe_unit_add = adds["120"]
             elif used_mins >= 60:
-                severe_unit_add = 2_000
+                severe_unit_add = adds["60"]
             else:
                 severe_unit_add = 0
 
     base_total = unit_fee * cnt
     severe_total = severe_unit_add * cnt
     total = base_total + severe_total
-    rate = COPAY_RATES.get(copay_type, 0.15)
+    rate = row["copay_bp"][copay_type.split("(")[0]]/10000 if row else COPAY_RATES[copay_type]
     covered = min(base_total, limit)
     excess = max(0, base_total - limit)
     copay_covered = int(round(covered * rate))
     copay = copay_covered + excess
     nhis_pay = (covered - copay_covered) + severe_total
 
-    note = ""
-    if yr == "2027" and grade not in ("1등급", "2등급"):
-        note = f"※ 2027년 보험료율 {INSURANCE_RATE_2027} 확정 · 3~5등급·인지지원등급 세부 고시는 공단 확인 전 2026년 기준 적용"
-    elif yr == "2027":
-        note = f"※ 2027년 1·2등급 한도액 인상 및 보험료율 {INSURANCE_RATE_2027} 확정 반영"
-
+    note = (f'{row["notice"]} · 시행 {row["start"]} · 보험료율 {row["insurance_bp100"]/10000:g}% · {row["source"]}'
+            if row else "2026년 내장 예시 · 실제 청구 전 공식 기준 확인 필요")
+    state = core.read_json_safe(rates.ROOT/"status.json",{})
+    if state.get("success")!=rates.today().isoformat() or "실패" in state.get("message",""):
+        note += " · 최신 자료 확인 안 됨"
     return {
+        "service_date":day.isoformat(), "copay_percent": round(rate*100, 4),
         "ok": True,
         "year": yr,
         "grade": grade,
@@ -422,7 +417,7 @@ def get_care_state() -> dict:
                 s.get("birth_year") or 1970,
                 bool(s.get("senior_edu")),
                 bool(s.get("rural_area")),
-                s.get("monthly_hours") or 60,
+                s.get("monthly_hours",60),
             )
             staff.append({**s, **al})
         ev_map = {r["no"]: r["status"] for r in conn.execute("SELECT no, status FROM eval_status").fetchall()}
@@ -537,7 +532,7 @@ def add_staff(
     now = time.strftime("%Y-%m-%d %H:%M:%S")
     yrs = max(0.0, min(50.0, float(years_service or 0.0)))
     by = max(1940, min(2010, int(birth_year or 1970)))
-    mh = max(0, min(300, int(monthly_hours or 60)))
+    mh = max(0, min(300, int(monthly_hours or 0)))
     with core.make_sqlite_conn(DB_PATH) as conn:
         conn.execute(
             "INSERT INTO staff(name, role, status, assigned_count, years_service, birth_year, senior_edu, rural_area, monthly_hours, created_at) VALUES (?, '요양보호사', ?, 0, ?, ?, ?, ?, ?, ?)",
@@ -546,6 +541,8 @@ def add_staff(
         conn.commit()
     al = calc_staff_allowances(yrs, by, senior_edu, rural_area, mh)
     _log_audit("STAFF_ADD", f"status={status} yrs={yrs}")
+    if al["total_allowance"] is None:
+        return {"ok": True, "message":"직원 등록 완료 · 수당표 미확인"}
     return {"ok": True, "message": f"직원 [{nm}] 등록 완료 (예상 처우수당 월 {al['total_allowance']:,}원)"}
 
 
@@ -611,19 +608,27 @@ def run_nl_care(cmd: str) -> dict:
         mins = int(m_min.group(1)) if m_min else 180
         cnt = int(m_cnt.group(1)) if m_cnt else 20
         svc = "방문목욕(차량내)" if "목욕" in q else "방문요양"
-        yr = "2027" if "2027" in q else "2026"
+        years = re.findall(r"(?<!\d)(\d{4})(?!\d)", q)
+        if len(years)>1:
+            return {"ok":True,"reply":"한 번에 한 제공일을 입력하세요."}
+        yr = years[0] if years else None
+        date_match = re.search(r"(\d{4})[-./년]\s*(\d{1,2})[-./월]\s*(\d{1,2})",q)
+        provided = "-".join(x.zfill(2) for x in date_match.groups()) if date_match else None
+        if g=="인지": g="인지지원등급"
         sev = ("중증" in q) or (g in ("1등급", "2등급") and "가산" in q)
         bw = 1 if ("1인" in q and "목욕" in q) else 2
-        r = calculate_care_fee(g, svc, mins, cnt, "일반(15%)", 0.0, severe_add=sev, bath_workers=bw, year=yr)
+        r = calculate_care_fee(g, svc, mins, cnt, "일반(15%)", 0.0, severe_add=sev, bath_workers=bw, year=yr, service_date=provided)
+        if not r["ok"]:
+            return {"ok":True,"reply":r["error"]}
         return {
             "ok": True,
-            "reply": f"[{r['year']}년 · {r['grade']} · {r['service']} {r['sessions']}회] 월한도 {r['monthly_limit']:,}원 | 총수가 {r['total_fee']:,}원(중증가산 회당 {r['severe_unit_add']:,}원) | 본인부담 {r['copay']:,}원 (초과 {r['excess']:,}원)",
+            "reply": f"[{r['year']}년 · {r['grade']} · {r['service']} {r['sessions']}회] 월한도 {r['monthly_limit']:,}원 | 총수가 {r['total_fee']:,}원(중증가산 회당 {r['severe_unit_add']:,}원) | 본인부담 {r['copay']:,}원 (초과 {r['excess']:,}원) · {r['note']}",
         }
     if "처우" in q or "수당" in q or "보수교육" in q:
         due_names = [s["name"] for s in st["staff"] if s.get("edu_due")]
         return {
             "ok": True,
-            "reply": f"2026년 7월 처우개선(선임 월 15만·장기근속 1~3년 5만~최대 18만·취약지역 5만) · 2026년 보수교육(짝수연도) 대상: {', '.join(due_names) if due_names else '없음'}",
+            "reply": f"현재 수당 기준은 직원 목록에서 확인하세요. 보수교육 대상: {due_names}",
         }
     if "날짜" in q or "서식" in q:
         return {
@@ -663,7 +668,7 @@ HTML_M3 = f"""<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>
 .tab.active{{background:#2563eb;color:#fff;border-color:#3b82f6;font-weight:700}}
 .pill-ok{{color:#4ade80;font-weight:700}} .pill-warn{{color:#f87171;font-weight:700}}
 </style></head><body><div class="wrap">
-<div class="topbar"><div class="row"><strong>🏥 뉴 쿠글 · 모듈 3 재가요양센터 2026~2027 통합관리 (v{M3_VERSION})</strong>
+<div class="topbar"><div class="row"><strong>🏥 뉴 쿠글 · 모듈 3 재가요양센터 제공일별 통합관리 (v{M3_VERSION})</strong>
 <span class="badge" style="color:#4ade80">로컬 SQLite 전용 · 개인정보 외부전송 차단</span>
 <span id="top-score" class="badge">예상점수: -</span>
 <span id="top-sched" class="badge">미완료 일정: -</span></div>
@@ -679,19 +684,19 @@ HTML_M3 = f"""<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>
 
 <div id="t-calc" class="tab-pane">
 <div class="grid-2">
-<div class="panel"><strong>🧮 2026~2027 장기요양 수가 · 월 한도액 · 중증가산 계산기</strong>
+<div class="panel"><strong>🧮 제공일별 장기요양 수가 · 월 한도액 · 중증가산 계산기</strong>
 <div class="row" style="margin:8px 0">
-<select id="c-year" title="기준 연도 선택 (2027년은 1·2등급 의결안 반영)"><option value="2026" selected>2026년 고시</option><option value="2027">2027년 확정(1·2등급 인상 · 보험료율 0.9994%)</option></select>
+<label>제공일 <input type="date" id="c-date" required></label>
 <select id="c-grade"><option>1등급</option><option>2등급</option><option>3등급</option><option selected>4등급</option><option>5등급</option><option>인지지원등급</option></select>
 <select id="c-svc" onchange="document.getElementById('c-min').disabled=this.value!=='방문요양';document.getElementById('c-bw').disabled=this.value==='방문요양'">
 <option value="방문요양">방문요양</option><option>방문목욕(차량내)</option><option>방문목욕(가정내)</option><option>방문목욕(차량미이용)</option></select>
 <select id="c-min"><option value="30">30분</option><option value="60">60분</option><option value="90">90분</option><option value="120">120분</option><option value="150">150분</option><option value="180" selected>180분</option><option value="210">210분</option><option value="240">240분</option></select>
-<select id="c-bw" disabled title="방문목욕 시 요양보호사 인원 선택 (중증 가산 1인 3,000원 / 2인 6,000원)"><option value="2" selected>목욕 2인</option><option value="1">목욕 1인</option></select></div>
+<select id="c-bw" disabled title="목욕 인원"><option value="2" selected>목욕 2인</option><option value="1">목욕 1인</option></select></div>
 <div class="row" style="margin-bottom:8px">
 <input id="c-cnt" type="number" value="20" min="1" max="31" style="width:68px" title="월 이용 횟수">
-<select id="c-rate"><option>일반(15%)</option><option>감경40%(9%)</option><option>감경60%(6%)</option><option>기초수급(0%)</option></select>
+<select id="c-rate"><option value="일반(15%)">일반</option><option value="감경40%(9%)">감경40%</option><option value="감경60%(6%)">감경60%</option><option value="기초수급(0%)">기초수급</option></select>
 <label class="badge">가산(%) <input id="c-ext" type="number" value="0" min="0" max="60" style="width:56px"></label>
-<label class="badge" title="1·2등급: 월 한도액 제외·본인부담 0원(전액 공단 부담) | 방문요양 60분~ 2,000원 / 120분~ 4,000원 / 180분~ 6,000원 | 방문목욕 1인 3,000원 / 2인 6,000원"><input id="c-sev" type="checkbox"> 중증(1·2등급) 가산</label>
+<label class="badge" title="제공일 기준 가산"><input id="c-sev" type="checkbox"> 중증(1·2등급) 가산</label>
 <button type="button" class="primary" onclick="calcFee()">계산</button></div>
 <div id="fee-out" class="badge" style="display:block;line-height:1.6">계산 대기 중</div>
 <div style="font-size:11.5px;color:var(--muted);margin-top:6px">※ 실전 청구 및 RFID 태그 전송은 공단 스마트장기요양 전산과 병행하세요.</div></div>
@@ -739,7 +744,7 @@ HTML_M3 = f"""<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>
 <button type="button" class="primary" onclick="addBen()">등록</button></div>
 <div id="ben-box" style="max-height:260px;overflow:auto"></div></div>
 
-<div class="panel"><strong>🧑‍⚕️ 요양보호사 처우개선(2026.07~) · 보수교육 · 긴급 대직</strong>
+<div class="panel"><strong>🧑‍⚕️ 요양보호사 처우개선(현재 기준) · 보수교육 · 긴급 대직</strong>
 <div class="row" style="margin:8px 0">
 <input id="s-name" placeholder="성명" style="width:88px">
 <select id="s-st"><option>대직가능</option><option>근무가능</option><option>휴무</option></select>
@@ -793,10 +798,11 @@ function renderBen(){{
   }}).join('')+'</table>';
 }}
 function renderStaff(){{
-  document.getElementById('staff-box').innerHTML='<table><tr><th>성명</th><th>상태/배정</th><th>근속/처우수당</th><th>2026 보수교육</th></tr>'+(STATE.staff||[]).map(s=>`<tr><td>${{esc(s.name)}}</td><td>${{esc(s.status)}}(${{s.assigned_count}})</td><td>${{s.years_service||0}}년 / ${{Number(s.total_allowance||0).toLocaleString()}}원</td><td class="${{s.edu_due?'pill-warn':''}}">${{s.edu_due?'대상(짝수)':'비대상'}}</td></tr>`).join('')+'</table>';
+  document.getElementById('staff-box').innerHTML='<table><tr><th>성명</th><th>상태/배정</th><th>근속/처우수당</th><th>보수교육</th></tr>'+(STATE.staff||[]).map(s=>`<tr><td>${{esc(s.name)}}</td><td>${{esc(s.status)}}(${{s.assigned_count}})</td><td>${{s.years_service||0}}년 / ${{s.total_allowance==null?'수당표 미확인':Number(s.total_allowance).toLocaleString()+'원'}}</td><td class="${{s.edu_due?'pill-warn':''}}">${{s.edu_due?'대상':'비대상'}}</td></tr>`).join('')+'</table>';
   document.getElementById('audit-box').innerHTML='<table><tr><th>시각</th><th>행동</th><th>상세(비식별)</th></tr>'+(STATE.audit_logs||[]).map(a=>`<tr><td>${{esc(a.created_at)}}</td><td>${{esc(a.action)}}</td><td>${{esc(a.detail)}}</td></tr>`).join('')+'</table>';
 }}
-async function calcFee(){{const d=await apiJson('/api/m3/calc',{{method:'POST',headers:hdr(),body:JSON.stringify({{year:document.getElementById('c-year').value,grade:document.getElementById('c-grade').value,service_type:document.getElementById('c-svc').value,minutes:Number(document.getElementById('c-min').value),sessions:Number(document.getElementById('c-cnt').value),copay_type:document.getElementById('c-rate').value,extra_rate_pct:Number(document.getElementById('c-ext').value||0),severe_add:document.getElementById('c-sev').checked,bath_workers:Number(document.getElementById('c-bw').value||2)}})}});const sevTxt=d.severe_unit_add>0?`중증가산 회당 ${{Number(d.severe_unit_add).toLocaleString()}}원(총 ${{Number(d.severe_total||0).toLocaleString()}}원·한도제외·본인부담 0원)`:'중증가산 0원';document.getElementById('fee-out').textContent=`[${{d.year}}년 · ${{d.grade}} · ${{d.service}} ${{d.sessions}}회] 월한도 ${{d.monthly_limit.toLocaleString()}}원 | 총수가 ${{d.total_fee.toLocaleString()}}원(${{sevTxt}}) | 공단 ${{d.nhis_pay.toLocaleString()}}원 | 본인부담 ${{d.copay.toLocaleString()}}원 (초과 ${{d.excess.toLocaleString()}}원)`+(d.note?' | '+d.note:'');}}
+document.getElementById('c-date').value=new Date(Date.now()+32400000).toISOString().slice(0,10);
+async function calcFee(){{try{{if(!document.getElementById('c-date').value)throw Error('제공일을 입력하세요.');const d=await apiJson('/api/m3/calc',{{method:'POST',headers:hdr(),body:JSON.stringify({{service_date:document.getElementById('c-date').value,grade:document.getElementById('c-grade').value,service_type:document.getElementById('c-svc').value,minutes:Number(document.getElementById('c-min').value),sessions:Number(document.getElementById('c-cnt').value),copay_type:document.getElementById('c-rate').value,extra_rate_pct:Number(document.getElementById('c-ext').value||0),severe_add:document.getElementById('c-sev').checked,bath_workers:Number(document.getElementById('c-bw').value||2)}})}});const sevTxt=d.severe_unit_add>0?`중증가산 회당 ${{Number(d.severe_unit_add).toLocaleString()}}원(총 ${{Number(d.severe_total||0).toLocaleString()}}원·한도제외·본인부담 0원)`:'중증가산 0원';document.getElementById('fee-out').textContent=`[${{d.year}}년 · ${{d.grade}} · ${{d.service}} ${{d.sessions}}회] 월한도 ${{d.monthly_limit.toLocaleString()}}원 | 총수가 ${{d.total_fee.toLocaleString()}}원(${{sevTxt}}) | 공단 ${{d.nhis_pay.toLocaleString()}}원 | 본인부담 ${{d.copay.toLocaleString()}}원 (초과 ${{d.excess.toLocaleString()}}원)`+' · 적용 부담률 '+d.copay_percent+'%'+(d.note?' | '+d.note:'');}}catch(e){{document.getElementById('fee-out').textContent=e.message;}}}}
 async function chkDate(){{const d=await apiJson('/api/m3/check_dates',{{method:'POST',headers:hdr(),body:JSON.stringify({{assess:document.getElementById('d-1').value,plan:document.getElementById('d-2').value,confirm:document.getElementById('d-3').value,notify:document.getElementById('d-4').value,start:document.getElementById('d-5').value,nar:document.getElementById('chk-nar').checked,cist:document.getElementById('chk-cist').checked,chg:document.getElementById('chk-chg').checked}})}});document.getElementById('date-out').textContent=d.message;toast(d.message);loadState();}}
 async function updEval(no,st){{const d=await apiJson('/api/m3/eval_update',{{method:'POST',headers:hdr(),body:JSON.stringify({{no,status:st}})}});toast(d.message);loadState();}}
 async function togSched(code){{const d=await apiJson('/api/m3/sched_toggle',{{method:'POST',headers:hdr(),body:JSON.stringify({{code}})}});toast(d.message);loadState();}}
@@ -840,8 +846,8 @@ class M3Handler(BaseHTTPRequestHandler):
             return self._json(403, {"ok": False, "error": "127.0.0.1 전용"})
         p = urlsplit(self.path).path
         if p == "/":
-            page = core.inject_help_and_tip(HTML_M3, "모듈 3 · 재가요양센터 2026~2027 통합관리", [
-                "2026년 고시 등급별 월 한도액·방문요양/목욕 수가·중증가산 및 2027년 확정 기준(1·2등급 인상·보험료율 0.9994%) 전환을 지원합니다.",
+            page = core.inject_help_and_tip(HTML_M3, "모듈 3 · 재가요양센터 제공일별 통합관리", [
+                "제공일을 선택하세요. 미확정 연도 계산은 차단됩니다.",
                 "고시 제2025-209호 26개 평가지표(0점위험 필터), 반기·분기·연간/격년 의무일정, 5단계 법정서식 날짜 검증을 지원합니다.",
                 "요양보호사 처우개선(선임수당·장기근속장려금·취약지역)과 격년제 보수교육 대상 판별을 함께 제공합니다.",
                 "수급자 종결 1년 후 폐기예정일 자동 산출, 10년 감사 이력 보관, 긴급 대직 매칭 및 자연어 명령창을 지원합니다.",
@@ -872,7 +878,7 @@ class M3Handler(BaseHTTPRequestHandler):
                     float(body.get("extra_rate_pct") or 0.0),
                     bool(body.get("severe_add", False)),
                     int(body.get("bath_workers") or 2),
-                    str(body.get("year") or "2026"),
+                    body.get("year"), body.get("service_date"),
                 ))
             if p == "/api/m3/check_dates":
                 return self._json(200, validate_legal_dates(

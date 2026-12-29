@@ -19,8 +19,9 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 import new_koogle_core as core
+import new_koogle_rates as rates
 
-M6_VERSION = "2.1.0-final"
+M6_VERSION = "39.7-test"
 DEFAULT_PORT = core.PORTS["m6"]
 SERVER_REF = {"server": None}
 
@@ -89,6 +90,9 @@ HTML_M6 = f"""<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>
 <div class="row"><button type="button" class="primary" onclick="exportTxt()">📄 전 모듈 .TXT 일괄 생성</button>
 <button type="button" onclick="document.getElementById('help-modal').hidden=false">📘 도우미(F1)</button>
 <label class="badge"><input id="tip-enabled" type="checkbox" checked> 풍선도움말</label></div></div>
+<div class="panel"><strong>장기요양 수가 · 제공일 자동 적용</strong>
+<button onclick="rateCheck()">지금 확인</button>
+<div id="rstate" style="white-space:pre-wrap;overflow-wrap:anywhere">확인 중</div></div>
 <div class="panel"><div id="pol-info" class="badge" style="display:block;margin-bottom:10px">로딩 중...</div>
 <div class="row" style="margin-bottom:10px;gap:8px;flex-wrap:wrap">
   <select id="rb-file" style="padding:6px 10px">
@@ -104,6 +108,11 @@ HTML_M6 = f"""<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>
 <strong>📜 최근 업데이트 이력 (7일/30일 철칙 기록)</strong>
 <div id="hist-box" style="margin-top:8px;font-size:12.5px"></div></div></div>
 <script>{core.COMMON_TIP_AND_HELP_JS}
+async function rateCheck(manual=true){{const out=document.getElementById('rstate');try{{
+const s=(await apiJson('/api/m6/rates',manual?{{method:'POST',headers:{{'Content-Type':'application/json'}},body:'{{}}'}}:{{}})).rates;
+out.textContent=[s.message||'첫 조회 대기','마지막 성공 '+(s.success||'없음')+' · 버전 '+(s.revision||0),s.law,s.notice,s.audit,...(s.tables||[]).map(t=>t.start+' '+t.notice+' '+t.source+' '+JSON.stringify(t.references||{{}}))].filter(Boolean).join('\\n');
+}}catch(e){{out.textContent=e.message;}}}}
+rateCheck(false);setInterval(()=>rateCheck(false),60000);
 async function load(){{const d=await apiJson('/api/m6/state');const p=d.policy;document.getElementById('pol-info').textContent=`마지막 업데이트: ${{p.last_update_str}} | 주간(7일) 잔여: ${{p.weekly_remaining_days}}일 | 월간(30일) 잔여: ${{p.monthly_remaining_days}}일`;document.getElementById('hist-box').innerHTML=(p.history||[]).map(h=>`<div style="padding:4px 0;border-bottom:1px solid var(--line)">[${{h.ts}}] <b>${{h.ver}}</b> — ${{h.note}}</div>`).join('');}}
 async function exportTxt(){{const d=await apiJson('/api/m6/export_txt',{{method:'POST',headers:{{'Content-Type':'application/json'}},body:'{{}}'}});toast(`.TXT 사본 ${{d.count}}개 동기화 완료`);}}
 async function doRollback(){{const fn=document.getElementById('rb-file').value;if(!confirm(fn+' 파일을 직전 정상 백업본으로 롤백할까요?'))return;try{{const d=await apiJson('/api/m6/rollback',{{method:'POST',headers:{{'Content-Type':'application/json'}},body:JSON.stringify({{file:fn}})}});toast(d.message||'롤백 완료');load();}}catch(e){{toast(e.message);}}}}
@@ -146,6 +155,8 @@ class M6Handler(BaseHTTPRequestHandler):
                 "상단에서 모듈을 고른 뒤 [↩ 직전 백업 롤백] 버튼을 누르면 직전 정상 백업본과 .txt 사본을 함께 복원합니다.",
             ])
             return self._reply(200, page, "text/html")
+        if p == "/api/m6/rates":
+            return self._json(200, {"ok":True,"rates":rates.status()})
         if p == "/api/m6/state":
             return self._json(200, {"ok": True, "policy": core.get_update_policy_status()})
         return self._json(404, {"ok": False, "error": "경로 없음"})
@@ -156,6 +167,10 @@ class M6Handler(BaseHTTPRequestHandler):
         p = urlsplit(self.path).path
         try:
             body = core.read_json_body(self)
+            if p == "/api/m6/rates":
+                if self.client_address[0]!="127.0.0.1":
+                    return self._json(403, {"ok":False,"error":"로컬 전용"})
+                return self._json(200, {"ok":True,"rates":rates.refresh(True)})
             if p == "/api/shutdown":
                 self._json(200, {"ok": True})
                 if SERVER_REF["server"]:
@@ -185,6 +200,7 @@ def main() -> None:
     srv = ThreadingHTTPServer((bind_h, args.port), M6Handler)
     SERVER_REF["server"] = srv
     print(f"New KOOGLE M6 v{M6_VERSION} listening on {bind_h or 'ALL'}:{args.port}")
+    threading.Thread(target=rates.scheduler,daemon=True).start()
     srv.serve_forever()
 
 

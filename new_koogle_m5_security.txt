@@ -22,7 +22,7 @@ from urllib.parse import urlsplit
 
 import new_koogle_core as core
 
-M5_VERSION = "2.0.1-final"
+M5_VERSION = "39.7-test"
 DEFAULT_PORT = core.PORTS["m5"]
 BASELINE_PATH = core.BASE_DIR / "new_koogle_m5_baseline.json"
 QUARANTINE_DIR = core.BASE_DIR / "new_koogle_quarantine"
@@ -80,7 +80,7 @@ def verify_modules_integrity(reset_baseline: bool = False) -> dict:
             cur_hashes[m["file"]] = core.sha256_file(p)
         else:
             missing.append(m["file"])
-    for name in ("new_koogle_launcher.py", "nk_windows_quickstart.py", "nk_dependencies.py", "tv_m2/server.py", "tv_m2/web/tv_page.py"):
+    for name in ("new_koogle_rates.py", "new_koogle_launcher.py", "nk_windows_quickstart.py", "nk_dependencies.py", "tv_m2/server.py", "tv_m2/web/tv_page.py"):
         p = core.BASE_DIR / name
         if p.is_file():
             cur_hashes[name] = core.sha256_file(p)
@@ -195,3 +195,9 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
+
+def verify_rate_signature(key, message, signature):
+    import base64
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
+    pub = Ed25519PublicKey.from_public_bytes(base64.b64decode(key,validate=True))
+    pub.verify(base64.b64decode(signature,validate=True),message)

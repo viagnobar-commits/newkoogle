@@ -19,3 +19,7 @@ tv_m2/media/
 tv_m2/epg.xml
 tv_m2/.transcode_cache/
 NEW_KOOGLE_v39_6_R3_Source/
+.nk_rates/
+*.pem
+*.p12
+*.sqlite3*

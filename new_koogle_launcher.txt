@@ -24,6 +24,7 @@ BASE_DIR = (Path(sys.executable).resolve().parent if getattr(sys, "frozen", Fals
 START_TIMEOUT = 45 if getattr(sys, "frozen", False) else 15
 FILES = [
     "new_koogle_core.py",
+    "new_koogle_rates.py",
     "new_koogle_hub.py",
     "new_koogle_m1_portal.py",
     "new_koogle_m2_tv.py",
