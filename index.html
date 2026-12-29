@@ -12,7 +12,7 @@
 <style>
 *{box-sizing:border-box}body{margin:0;color:#122d30;font:17px/1.75 system-ui,sans-serif;word-break:keep-all;overflow-wrap:anywhere;background:#f7f9f5}main,nav,footer{width:min(92%,1000px);margin:auto}nav,footer{display:flex;align-items:center;gap:22px;flex-wrap:wrap;padding:23px 0;font-size:15px}nav b{margin-right:auto;letter-spacing:1px}a{color:#09675b;text-underline-offset:4px}nav a{text-decoration:none}header{background:#0a3939;color:white;padding:clamp(25px,6vw,70px);border-radius:24px;position:relative;overflow:hidden}header:before{content:"";position:absolute;border:44px solid #185252;border-radius:50%;width:290px;height:290px;right:-75px;top:-40px;box-shadow:0 0 0 40px #104444,0 0 0 80px #103e3e}header div{position:relative;max-width:610px}header p{color:#d3ebe7;max-width:490px}h1{font-size:clamp(42px,7vw,76px);line-height:1.2;margin:15px 0;letter-spacing:-.05em}small{color:#a2f2c8;font-weight:bold;letter-spacing:.07em}header a{color:white;display:inline-block;margin:10px 16px 0 0}.btn{background:#aff5c2;color:#073933;border-radius:12px;padding:13px 21px;text-decoration:none;font-weight:750}.btn:hover{background:white}section{padding:28px 0;border-bottom:1px solid #d6dfdb}h2{letter-spacing:-.04em;font-size:29px}h3,p{margin:6px 0 12px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,275px),1fr));gap:15px}article{padding:21px;background:white;border:1px solid #dbe5df;border-radius:16px}article b{color:#14745b;font:600 14px monospace}article p,li,details{color:#3b5454}li{margin-bottom:10px}code{font-size:.92em;color:#0c5149}summary{cursor:pointer;font-weight:bold;padding:10px 0}footer{padding-bottom:45px}@media(max-width:560px){nav{gap:13px;font-size:14px}header:before{opacity:.35}header a{margin-right:0}ol{padding-left:22px}}
 </style></head>
-<body><nav aria-label="주요 메뉴"><b>NEW KOOGLE</b><a href="#start">설치</a><a href="#modules">기능</a><a href="#help">도움말</a></nav>
+<body><nav aria-label="주요 메뉴"><b>NEW KOOGLE</b><a href="#start">설치</a><a href="#modules">기능</a><a href="#guides">설명서</a></nav>
 <main><header><div><small>WINDOWS x64　 /　 v40.1</small><h1>뉴 쿠글</h1>
 <p>웹 문서를 찾고, 인터넷 TV를 보고, 재가요양 일정을 관리하세요. 뉴 쿠글은 내 PC의 중앙 허브에서 여섯 가지 기능을 여는 한국어 프로그램입니다.</p>
 <a class="btn" href="https://github.com/viagnobar-commits/newkoogle/releases/download/v40.1/NEW_KOOGLE_Windows_v40.1.zip">↓ Windows용 ZIP 받기</a><a href="https://github.com/viagnobar-commits/newkoogle/releases/latest">최신 배포판 확인 ↗</a></div></header>
@@ -25,10 +25,19 @@
 <section id="modules"><h2>뉴쿠글의 여섯 가지 기능</h2><div class="grid">
 <article><b>01</b><h3>웹 검색</h3><p>‘중동 그리고 유가’처럼 여러 검색어를 조합하고 웹 문서와 링크를 확인합니다.</p></article>
 <article><b>02</b><h3>인터넷 TV</h3><p>채널을 선택해 PC에서 방송을 시청합니다. 채널에 따라 VLC 등 재생 도구가 필요합니다.</p></article>
-<article><b>03</b><h3>재가요양 관리</h3><p>요양 일정과 수가 자료를 확인합니다. 업무에 적용하기 전 공식 고시와 시행일을 대조하세요.</p></article>
+<article><b>03</b><h3>재가요양 관리</h3><p>가상 사례로 수가 계산을 연습합니다. 2026년 내장값은 예시이며 실제 개인정보를 입력하지 마세요.</p></article>
 <article><b>04</b><h3>음악</h3><p>가사와 음악 제작을 돕습니다. 외부 AI 서비스는 별도 API 키나 이용료가 필요할 수 있습니다.</p></article>
-<article><b>05</b><h3>보안 검사</h3><p>의심스러운 주소를 점검하고 검사 결과를 확인합니다.</p></article>
+<article><b>05</b><h3>보안 검사</h3><p>모듈 파일의 변경과 누락을 확인하고 의심스러운 주소를 점검합니다.</p></article>
 <article><b>06</b><h3>업데이트</h3><p>‘전체 확인’으로 새 버전과 도움말, 설정, 수가 자료의 갱신 여부를 확인합니다.</p></article></div></section>
+<section id="guides"><h2>뉴 쿠글 사용설명서</h2><p>필요한 항목을 열어 주소를 공유하거나 인쇄 메뉴에서 PDF로 저장하세요.</p><ul><li>설치 안내 · <a href="install.html">Windows 설치와 첫 실행</a></li>
+<li>중앙 허브 · <a href="hub.html">모듈 실행과 종료</a></li>
+<li>모듈 1 · <a href="search.html">웹 문서 검색과 본문 비교</a></li>
+<li>모듈 2 · <a href="tv.html">인터넷 TV와 채널 관리</a></li>
+<li>모듈 3 · <a href="care.html">재가요양 수가 계산 연습</a></li>
+<li>모듈 4 · <a href="music.html">음악 작업과 로컬 재생</a></li>
+<li>모듈 5 · <a href="security.html">다운로드 파일과 무결성 확인</a></li>
+<li>모듈 6 · <a href="updates.html">업데이트 확인과 이전 버전 복구</a></li>
+<li>문제 해결 · <a href="support.html">실행 오류와 연결 문제</a></li></ul></section>
 <section id="help"><h2>자주 묻는 질문</h2>
 <details><summary>새 버전은 자동으로 설치되나요?</summary><p>모듈 6에서 새 버전을 확인하고 직접 다운로드합니다. 실행 중인 프로그램을 자동으로 교체하지 않습니다. 문제가 생기면 새 버전을 종료하고 백업한 기존 폴더의 실행기를 여세요.</p></details>
 <details><summary>허브가 열리지 않으면 어떻게 하나요?</summary><p>ZIP 안에서 바로 실행하지 않았는지 확인하세요. 이미 뉴 쿠글이 실행 중이라면 허브에서 전체 중지 후 다시 시작하세요. 기본 포트는 허브 8890, 모듈 8891~8896입니다.</p></details>
