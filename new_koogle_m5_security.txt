@@ -73,16 +73,32 @@ def check_url_safety(url: str) -> dict:
 
 def verify_modules_integrity(reset_baseline: bool = False) -> dict:
     cur_hashes = {}
+    missing = []
     for m in core.MODULE_REGISTRY + [{"id": "core", "file": "new_koogle_core.py"}]:
         p = core.BASE_DIR / m["file"]
         if p.exists():
             cur_hashes[m["file"]] = core.sha256_file(p)
+        else:
+            missing.append(m["file"])
+    for name in ("new_koogle_launcher.py", "nk_windows_quickstart.py", "nk_dependencies.py", "tv_m2/server.py", "tv_m2/web/tv_page.py"):
+        p = core.BASE_DIR / name
+        if p.is_file():
+            cur_hashes[name] = core.sha256_file(p)
+        else:
+            missing.append(name)
+    for folder in ("core", "web"):
+        for p in (core.BASE_DIR / "tv_m2" / folder).glob("*.py"):
+            cur_hashes[p.relative_to(core.BASE_DIR).as_posix()] = core.sha256_file(p)
     base = core.read_json_safe(BASELINE_PATH, {})
+    missing.extend(sorted(set(base.get("hashes", {})) - set(cur_hashes) - set(missing)))
+    if missing:
+        return {"ok": True, "status": "changed", "count": len(cur_hashes), "mismatches": missing}
+
     if reset_baseline or not base:
         core.atomic_write_json(BASELINE_PATH, {"ts": time.strftime("%Y-%m-%d %H:%M:%S"), "hashes": cur_hashes})
         return {"ok": True, "status": "baseline_saved", "count": len(cur_hashes), "mismatches": []}
     old_h = base.get("hashes") or {}
-    mismatches = [f for f, h in cur_hashes.items() if old_h.get(f) and old_h.get(f) != h]
+    mismatches = [f for f, h in cur_hashes.items() if old_h.get(f) != h]
     return {"ok": True, "status": "verified" if not mismatches else "changed", "count": len(cur_hashes), "mismatches": mismatches}
 
 

@@ -22,6 +22,7 @@ import time
 import urllib.parse
 import urllib.request
 import urllib.error
+import unicodedata
 import email.utils
 from datetime import datetime, timezone
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -30,7 +31,7 @@ from urllib.parse import urlsplit
 
 import new_koogle_core as core
 
-M1_VERSION = "2.5.3-clean-start"
+M1_VERSION = "2.5.7-v39.4"
 DEFAULT_PORT = core.PORTS["m1"]
 STATE_PATH = core.BASE_DIR / "new_koogle_m1_state.json"
 DB_PATH = core.BASE_DIR / "new_koogle_m1.sqlite3"
@@ -64,6 +65,9 @@ def _default_state() -> dict:
         "recent_queries": [],
         "slots": {k: {"title": "", "url": "", "text": "", "updated_at": ""} for k in ("A", "B", "C", "D", "E")},
         "last_results": [],
+        "last_related_results": [],
+        "last_engine_note": "",
+        "last_search_scope": "",
         "last_query": "",
         "watch_links": DEFAULT_WATCH_LINKS,
         "chat_history": [],
@@ -100,7 +104,7 @@ def reset_startup_workspace() -> None:
                 raise ValueError("Invalid workspace state")
         st = _load_state()
         defaults = _default_state()
-        keys = ("slots", "last_results", "last_query", "chat_history")
+        keys = ("slots", "last_results", "last_related_results", "last_engine_note", "last_search_scope", "last_query", "chat_history")
         if any(st.get(k) != defaults[k] for k in keys):
             backup = STATE_PATH.with_name(STATE_PATH.stem + "_workspace_backup.json")
             core.atomic_write_json(backup, {k: st.get(k) for k in keys})
@@ -380,6 +384,9 @@ def collect_public_web_input(raw_input: str) -> dict:
         rq = [x for x in st.get("recent_queries", []) if x != raw]
         st["recent_queries"] = ([raw] + rq)[:20]
         st["last_results"] = rows[:60]
+        st["last_related_results"] = []
+        st["last_engine_note"] = engine_note
+        st["last_search_scope"] = "keyword_direct"
         st["last_query"] = raw
         _save_state(st)
 
@@ -652,12 +659,16 @@ def _extract_search_keywords(query: str) -> tuple[str, str]:
     return full_kw, short_kw
 
 
-def search_public_web(query: str, limit: int = 20, site: str = "google") -> tuple[list[dict], str]:
+from concurrent.futures import wait as _wait_web
+_WEB_POOL = ThreadPoolExecutor(max_workers=10, thread_name_prefix="web")
+_WEB_LIMIT = 5.0
+
+def search_public_web(query: str, limit: int = 20, site: str = "google", literal: bool = False, deadline=None) -> tuple[list[dict], str]:
     """선택 사이트(Edge/Yahoo/Google) + 위키백과 + Google뉴스 + DDG 병렬 검색."""
     q_raw = (query or "").strip()
     if not q_raw:
         return [], ""
-    kw_q, short_q = _extract_search_keywords(q_raw)
+    kw_q, short_q = (q_raw, q_raw) if literal else _extract_search_keywords(q_raw)
     q = kw_q or q_raw
     q_wiki = short_q or q
     browser_headers = {
@@ -769,15 +780,20 @@ def search_public_web(query: str, limit: int = 20, site: str = "google") -> tupl
     jobs = [("wiki_ko", _job_wiki_ko), ("site", _job_site), ("gnews", _job_gnews), ("ddg", _job_ddg), ("wiki_en", _job_wiki_en)]
     buckets = {}
     errs = []
-    with ThreadPoolExecutor(max_workers=5) as ex:
-        futs = {ex.submit(fn): key for key, fn in jobs}
-        for fut in as_completed(futs):
-            key = futs[fut]
-            try:
-                lbl, rows = fut.result()
-                buckets[key] = (lbl, rows or [])
-            except Exception as e:
-                errs.append(f"{key}:{type(e).__name__}")
+    if deadline is None:
+        deadline = time.monotonic() + _WEB_LIMIT
+    if time.monotonic() >= deadline:
+        return [], "웹 검색 대기 시간 초과"
+    futs = {_WEB_POOL.submit(fn): key for key, fn in jobs}
+    done, pending = _wait_web(futs, timeout=max(0, deadline-time.monotonic()))
+    for fut in pending:
+        fut.cancel()
+    for fut in done:
+        try:
+            lbl, rows = fut.result()
+            buckets[futs[fut]] = (lbl, rows or [])
+        except Exception as e:
+            errs.append(f"{futs[fut]}:{type(e).__name__}")
 
     out: list[dict] = []
     seen: set[str] = set()
@@ -811,13 +827,374 @@ def search_public_web(query: str, limit: int = 20, site: str = "google") -> tupl
         reverse=True,
     )
     note = " · ".join(used_sources) if used_sources else ("웹 결과 없음 (" + ", ".join(errs[:3]) + ")" if errs else "웹 결과 없음")
+    if pending:
+        note += f" · 웹 검색 시간 초과 {len(pending)}개 출처"
     return ranked_out[:limit], note
+
+
+# v39.2: explicit boolean search. This is separate from the legacy FTS
+# relevance search and does not change existing slot storage or layout.
+_LOGIC_OPS = re.compile(r"(?<!\w)(AND|OR|NOT|그리고|및|또는|혹은|제외)(?!\w)", re.I)
+_LOGIC_ALIASES = {"그리고": "AND", "및": "AND", "또는": "OR", "혹은": "OR", "제외": "NOT"}
+_LOGIC_TOKEN = re.compile(r'"[^"]*"|[()]|(?<!\w)(?:AND|OR|NOT|그리고|및|또는|혹은|제외)(?!\w)|"', re.I)
+
+
+def _logic_tokens(query: str) -> list[tuple[str, str]]:
+    tokens = []
+    pos = 0
+    for match in _LOGIC_TOKEN.finditer(query):
+        before = query[pos:match.start()].strip()
+        if before:
+            tokens.append(("TERM", before))
+        value = match.group()
+        if value == '"':
+            tokens.append(("BADQUOTE", value))
+        elif value.startswith('"'):
+            tokens.append(("TERM", value[1:-1]))
+        elif value in ("(", ")"):
+            tokens.append((value, value))
+        else:
+            op = _LOGIC_ALIASES.get(value, value.upper())
+            tokens.append((op, op))
+        pos = match.end()
+    rest = query[pos:].strip()
+    if rest:
+        tokens.append(("TERM", rest))
+    return tokens
+
+
+def _logic_text(text: str) -> str:
+    return re.sub(r"\s+", " ", unicodedata.normalize("NFKC", str(text or "")).casefold()).strip()
+
+
+def parse_logic_query(query: str, required: bool = False):
+    """Return a small expression tree, or None for ordinary search.
+    NOT binds most tightly, then AND / binary NOT, then OR.
+    Every disjunct must have a positive search anchor; no negative-only search.
+    """
+    query = str(query or "").strip()
+    # Preserve existing scopes, URL inputs and ordinary natural language.
+    if not required and (query.startswith("@") or query.startswith(("http://", "https://"))):
+        return None
+    if not _LOGIC_OPS.search(query):
+        if required:
+            raise ValueError("AND/OR/NOT 또는 그리고/또는/제외 연산자를 입력하세요.")
+        return None
+    if len(query) > 300:
+        raise ValueError("논리식은 300자, 피연산자 최대 4개까지 입력할 수 있습니다.")
+    tokens = _logic_tokens(query)
+    if not any(k in ("AND", "OR", "NOT") for k, _ in tokens):
+        if required:
+            raise ValueError("AND/OR/NOT 또는 그리고/또는/제외 연산자를 입력하세요.")
+        return None
+    if len(tokens) > 32:
+        raise ValueError("논리식은 300자, 피연산자 최대 4개까지 입력할 수 있습니다.")
+    i = 0
+    count = 0
+
+    def peek():
+        return tokens[i][0] if i < len(tokens) else "END"
+
+    def take():
+        nonlocal i
+        token = tokens[i]
+        i += 1
+        return token
+
+    def atom():
+        nonlocal count
+        kind = peek()
+        if kind == "NOT":
+            take()
+            return ("NOT", atom())
+        if kind == "(":
+            take()
+            expr = expr_or()
+            if peek() != ")":
+                raise ValueError("괄호의 짝을 확인하세요.")
+            take()
+            return expr
+        if kind == "TERM":
+            term = take()[1].strip()
+            if not term:
+                raise ValueError("빈 검색어는 사용할 수 없습니다.")
+            count += 1
+            if count > 4:
+                raise ValueError("논리 검색은 피연산자 최대 4개까지 사용할 수 있습니다.")
+            return ("TERM", term)
+        raise ValueError("검색어·연산자·괄호의 순서를 확인하세요.")
+
+    def expr_and():
+        left = atom()
+        while peek() in ("AND", "NOT"):
+            op = take()[0]
+            right = atom()
+            left = ("AND", left, ("NOT", right) if op == "NOT" else right)
+        return left
+
+    def expr_or():
+        left = expr_and()
+        while peek() == "OR":
+            take()
+            left = ("OR", left, expr_and())
+        return left
+
+    tree = expr_or()
+    if peek() != "END":
+        raise ValueError("연산자 누락, 따옴표 또는 괄호를 확인하세요.")
+
+    def anchored(node, negated=False):
+        # Push NOT down using De Morgan's laws for the anchor check.
+        if node[0] == "TERM":
+            return not negated
+        if node[0] == "NOT":
+            return anchored(node[1], not negated)
+        a, b = anchored(node[1], negated), anchored(node[2], negated)
+        return (a or b) if (node[0] == "AND") != negated else (a and b)
+
+    if not anchored(tree):
+        raise ValueError("제외(NOT)만으로 검색할 수 없습니다. 각 OR 조건에 포함할 검색어를 넣으세요.")
+    return tree
+
+
+def _logic_match(tree, matches):
+    if tree[0] == "TERM":
+        return bool(matches(tree[1]))
+    if tree[0] == "NOT":
+        return not _logic_match(tree[1], matches)
+    if tree[0] == "AND":
+        return _logic_match(tree[1], matches) and _logic_match(tree[2], matches)
+    return _logic_match(tree[1], matches) or _logic_match(tree[2], matches)
+
+
+def _logic_terms(tree, positive_only=False, negated=False):
+    if tree[0] == "TERM":
+        return [tree[1]] if not positive_only or not negated else []
+    if tree[0] == "NOT":
+        return _logic_terms(tree[1], positive_only, not negated)
+    return _logic_terms(tree[1], positive_only, negated) + _logic_terms(tree[2], positive_only, negated)
+
+
+def _logic_label(tree):
+    if tree[0] == "TERM":
+        return '"' + tree[1] + '"'
+    if tree[0] == "NOT":
+        return "NOT " + _logic_label(tree[1])
+    return "(" + _logic_label(tree[1]) + " " + tree[0] + " " + _logic_label(tree[2]) + ")"
+
+
+def search_logic_local(tree, limit=24):
+    """Check the full stored body, not just the 260-character display snippet."""
+    terms = {t: _logic_text(t) for t in _logic_terms(tree)}
+    with core.make_sqlite_conn(DB_PATH) as conn:
+        def match_row(title, body):
+            text = _logic_text((title or "") + " " + (body or ""))
+            return int(_logic_match(tree, lambda t: terms[t] in text))
+        conn.create_function("nk_logic_match", 2, match_row)
+        rows = conn.execute(
+            "SELECT id, title, url, substr(body,1,260) AS snippet, fetched_at "
+            "FROM docs WHERE nk_logic_match(title,body)=1 ORDER BY id DESC LIMIT ?",
+            (limit,),
+        ).fetchall()
+    return [{"source": "로컬 본문·논리", **dict(r)} for r in rows]
+
+
+def _logic_web_queries(tree):
+    """Use positive terms from each OR branch together for better recall.
+    Never send excluded terms as retrieval seeds. At most four requests.
+    """
+    def branches(node, negated=False):
+        kind = node[0]
+        if kind == "TERM":
+            return [[]] if negated else [[node[1]]]
+        if kind == "NOT":
+            return branches(node[1], not negated)
+        a, b = branches(node[1], negated), branches(node[2], negated)
+        if (kind == "AND") != negated:
+            return [x + y for x in a for y in b]
+        return a + b
+    groups = [list(dict.fromkeys(group)) for group in branches(tree) if group]
+    grouped = [" ".join(group) for group in groups]
+    # Try shorter keyword pairs before broad single terms.
+    pairs = [a + " " + b for group in groups if len(group) > 2
+             for i, a in enumerate(group) for b in group[i+1:]]
+    positive = _logic_terms(tree, positive_only=True)
+    return list(dict.fromkeys(grouped + pairs + positive))[:4]
+
+
+def _logic_negative_terms(tree, negated=False):
+    if tree[0] == "TERM":
+        return [tree[1]] if negated else []
+    if tree[0] == "NOT":
+        return _logic_negative_terms(tree[1], not negated)
+    return _logic_negative_terms(tree[1], negated) + _logic_negative_terms(tree[2], negated)
+
+
+def _logic_evidence(tree):
+    positives = list(dict.fromkeys(_logic_terms(tree, positive_only=True)))
+    negatives = list(dict.fromkeys(_logic_negative_terms(tree)))
+    norms = {t: _logic_text(t) for t in _logic_terms(tree)}
+    return positives, negatives, norms
+
+
+def _related_evidence(tree, text, evidence):
+    positives, negatives, norms = evidence
+    matches = lambda t: bool(norms[t]) and norms[t] in text
+    # Partial results are NOT Boolean matches. Conservatively suppress all
+    # explicit excluded terms, even where a different OR branch allows them.
+    if _logic_match(tree, matches) or any(matches(t) for t in negatives):
+        return []
+    return [t for t in positives if matches(t)]
+
+
+def search_logic_web(tree, site, limit=24, include_related=False):
+    """Strict and related rows are separate; related rows never count as matches."""
+    terms, negatives, norms = evidence = _logic_evidence(tree)
+    queries = _logic_web_queries(tree)
+    candidates, partial = {}, {}
+    rejected_partial = set()
+    notes = []
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        deadline = time.monotonic() + _WEB_LIMIT
+        futures = {term: executor.submit(search_public_web, term, 20, site, True, deadline) for term in queries}
+        for term in queries:
+            try:
+                rows, note = futures[term].result()
+                notes.append(f"{term}: {note or '응답 없음'}")
+                for row in rows:
+                    text = _logic_text((row.get("title") or "") + " " + (row.get("snippet") or ""))
+                    url = str(row.get("url") or "")
+                    if not url.startswith(("http://", "https://")):
+                        continue
+                    source = row.get("source") or "웹"
+                    if _logic_match(tree, lambda t: norms[t] in text):
+                        candidates.setdefault(url, {**row, "source": source + "·논리(제목/요약)"})
+                    elif include_related:
+                        if any(norms[t] in text for t in negatives):
+                            rejected_partial.add(url)
+                            continue
+                        hits = _related_evidence(tree, text, evidence)
+                        if hits:
+                            entry = {**row, "source": source + "·관련(제목/요약)",
+                                     "matched_terms": hits, "match_total": len(terms)}
+                            if url not in partial or len(hits) > len(partial[url]["matched_terms"]):
+                                partial[url] = entry
+            except Exception as exc:
+                notes.append(f"{term}: {type(exc).__name__}")
+    rows = list(candidates.values())
+    rows.sort(key=lambda r: sum(_hqp_score_row(t, r) for t in terms), reverse=True)
+    note = " | ".join(notes)
+    if not include_related:
+        return rows[:limit], note
+    related = [r for url, r in partial.items() if url not in candidates and url not in rejected_partial]
+    related.sort(key=lambda r: (len(r["matched_terms"]), sum(_hqp_score_row(t, r) for t in r["matched_terms"])), reverse=True)
+    return rows[:limit], note, related[:limit]
+
+
+def search_related_local(tree, limit=12):
+    """Only used when there are no strict matches; compare full local documents."""
+    evidence = _logic_evidence(tree)
+    with core.make_sqlite_conn(DB_PATH) as conn:
+        def related_hits(title, body):
+            txt = _logic_text((title or "") + " " + (body or ""))
+            return json.dumps(_related_evidence(tree, txt, evidence), ensure_ascii=False)
+        conn.create_function("nk_related_hits", 2, related_hits)
+        rows = conn.execute(
+            "SELECT id,title,url,substr(body,1,260) AS snippet,fetched_at, "
+            "nk_related_hits(title,body) AS matched_json FROM docs WHERE matched_json!='[]' "
+            "ORDER BY id DESC LIMIT 100"
+        ).fetchall()
+    related = []
+    for r in rows:
+        row = dict(r)
+        hits = json.loads(row.pop("matched_json"))
+        related.append({"source": "로컬 관련(본문)", **row, "matched_terms": hits,
+                        "match_total": len(evidence[0])})
+    related.sort(key=lambda r: len(r["matched_terms"]), reverse=True)
+    return related[:limit]
+
+
+def search_explicit_logic(tree, active_site, site_only):
+    local_rows = search_logic_local(tree, 12 if site_only else 24)
+    web_rows, web_note, partial_web = search_logic_web(tree, active_site, include_related=True)
+    if web_rows:
+        # Local documents can have been collected earlier; if we have them,
+        # apply the same full-text condition instead of accepting a snippet.
+        urls = [r["url"] for r in web_rows]
+        placeholders = ",".join("?" for _ in urls)
+        norms = {t: _logic_text(t) for t in _logic_terms(tree)}
+        rejected = set()
+        with core.make_sqlite_conn(DB_PATH) as conn:
+            for r in conn.execute(
+                f"SELECT url,title,body FROM docs WHERE url IN ({placeholders})", urls
+            ):
+                txt = _logic_text((r["title"] or "") + " " + (r["body"] or ""))
+                if not _logic_match(tree, lambda t: norms[t] in txt):
+                    rejected.add(r["url"])
+        web_rows = [r for r in web_rows if r["url"] not in rejected]
+    combined = web_rows + local_rows if site_only else local_rows + web_rows
+    # Prefer full-body evidence even when the web view is selected.
+    local_by_url = {r["url"]: r for r in local_rows}
+    result = {}
+    for r in combined:
+        url = r["url"]
+        result.setdefault(url, local_by_url.get(url, r))
+    note = (f"논리식 {_logic_label(tree)} | 로컬: 수집된 제목·전체 본문 검사, "
+            "웹: 제공된 제목·요약문만 검사(본문의 제외어/누락 여부 미확인). "
+            f"웹 후보 {len(web_rows)}건 | {web_note}")
+    related = []
+    if not result:
+        local_partial = search_related_local(tree)
+        # Full stored text takes priority over a potentially stale snippet.
+        urls = [r["url"] for r in partial_web]
+        stored = set()
+        if urls:
+            placeholders = ",".join("?" for _ in urls)
+            with core.make_sqlite_conn(DB_PATH) as conn:
+                stored = {r["url"] for r in conn.execute(
+                    f"SELECT url FROM docs WHERE url IN ({placeholders})", urls)}
+        related_by_url = {}
+        for r in local_partial + [r for r in partial_web if r["url"] not in stored]:
+            related_by_url.setdefault(r["url"], r)
+        related = sorted(related_by_url.values(), key=lambda r: len(r["matched_terms"]), reverse=True)[:12]
+        note += f" | 정확 일치 0건 · 관련(부분 일치) {len(related)}건"
+    return list(result.values()), note, related
+
+def evaluate_multi_slot_logic(tree):
+    ids = list(dict.fromkeys(t.upper() for t in _logic_terms(tree)))
+    if any(k not in ("A", "B", "C", "D", "E") for k in ids):
+        return "슬롯 논리식은 A~E 중 최대 4개 피연산자를 사용하세요."
+    with LOCK:
+        slots = _load_state()["slots"]
+    words = {}
+    all_tokens = []
+    for k in ids:
+        slot = slots.get(k, {})
+        tokens = _tokenize_list(slot.get("text") or "")
+        if not tokens:
+            return f"슬롯 {k}의 본문 핵심어가 비어 있습니다. 먼저 문서를 담아 주세요."
+        words[k] = set(tokens)
+        all_tokens.extend(tokens)
+    universe = set(all_tokens)
+    selected = {w for w in universe if _logic_match(tree, lambda t: w in words[t.upper()])}
+    top = _ranked_terms(all_tokens, selected, limit=30)
+    sources = "\n".join(f"• {k}: {slots[k].get('title') or '문서'} ({slots[k].get('url') or 'URL 없음'})" for k in ids)
+    return (f"논리식 {_logic_label(tree)}\n"
+            f"핵심어 집합 연산: {len(selected)}개\n"
+            f"주요 핵심어: {', '.join(top) or '(없음)'}\n"
+            f"참조 슬롯:\n{sources}\n※ 키워드 집합 연산이며 문서의 사실 검증이나 의미적 동일성을 보장하지 않습니다.")
+
 
 
 def search_unified(query: str, site: str = "", site_only: bool = False) -> dict:
     """로컬 FTS5 + 선택 사이트 크롤링 + 크로니엄 Omnibox 스코프(@슬롯/@히스토리/@감시) 통합 검색."""
     q_raw = (query or "").strip()
+    try:
+        logic_tree = parse_logic_query(q_raw)
+    except ValueError as exc:
+        return {"ok": False, "error": str(exc), "rows": []}
     results: list[dict] = []
+    related_results: list[dict] = []
     scope = "local_fts"
     engine_note = ""
 
@@ -829,7 +1206,10 @@ def search_unified(query: str, site: str = "", site_only: bool = False) -> dict:
             st_snap["recent_queries"] = ([q_raw] + rq)[:20]
             _save_state(st_snap)
 
-    if q_raw.startswith("@슬롯") or q_raw.lower().startswith("@slot"):
+    if logic_tree is not None:
+        scope = "logic_search"
+        results, engine_note, related_results = search_explicit_logic(logic_tree, active_site, site_only)
+    elif q_raw.startswith("@슬롯") or q_raw.lower().startswith("@slot"):
         scope = "slot_scope"
         sub = re.sub(r"^@(슬롯|slot)\s*", "", q_raw, flags=re.I).strip().lower()
         for k in ("A", "B", "C", "D", "E"):
@@ -917,10 +1297,13 @@ def search_unified(query: str, site: str = "", site_only: bool = False) -> dict:
     with LOCK:
         st_save = _load_state()
         st_save["last_results"] = results[:60]
+        st_save["last_related_results"] = related_results
+        st_save["last_engine_note"] = engine_note
+        st_save["last_search_scope"] = scope
         st_save["last_query"] = q_raw
         _save_state(st_save)
 
-    return {"ok": True, "scope": scope, "site": active_site, "engine_note": engine_note, "query": q_raw, "count": len(results), "rows": results[:60]}
+    return {"ok": True, "scope": scope, "site": active_site, "engine_note": engine_note, "query": q_raw, "count": len(results), "rows": results[:60], "related_rows": related_results}
 
 _STOPWORDS_KO_EN = {
     "있는", "없는", "하는", "되는", "이다", "입니다", "습니다", "있습니다", "없습니다", "한다", "된다", "했다", "됐다",
@@ -1666,6 +2049,28 @@ def check_url_with_m5(url: str) -> dict:
     }
 
 
+def _answer_search_query(q: str) -> str:
+    r = search_unified(q)
+    if not r.get("ok"):
+        return r.get("error", "검색 실패")
+    rows = r.get("rows", [])
+    if r.get("scope") == "logic_search":
+        lines = "\n".join(f"• [{x['source']}] {x['title']} — {x['url']}" for x in rows[:12])
+        related = r.get("related_rows", [])
+        extra = ""
+        if related:
+            extra = "\n\n관련 자료(부분 일치 · 정확 일치 아님)\n" + "\n".join(
+                f"• [{', '.join(x['matched_terms'])}] {x['title']} — {x['url']}" for x in related[:12])
+        return f"🔍 논리검색 결과 {len(rows)}건\n" + (lines or "조건에 맞는 결과 없음") + extra + "\n" + r.get("engine_note", "")
+    if rows:
+        docs = _enrich_rows_for_qa(rows, max_docs=3)
+        if docs:
+            ans = _analyze_docs_hybrid(docs, user_question=q, log_to_chat=False)
+            return ans["reply"] if ans.get("ok") else ans.get("error", "")
+        return f"🔍 「{q}」 최상위 검색 결과 ({len(rows)}건):\n" + "\n".join(f"• [{x['source']}] {x['title']}" for x in rows[:5])
+    return f"🔍 「{q}」에 대한 최신 관련 자료를 찾지 못했습니다. 검색어를 조금 바꾸거나 공개 웹 URL을 직접 수집해 주세요."
+
+
 def run_nl(cmd: str) -> dict:
     raw = (cmd or "").strip()
     if not raw:
@@ -1681,8 +2086,22 @@ def run_nl(cmd: str) -> dict:
         else:
             rep = r.get("error", "실패")
     elif raw.startswith("논리 "):
-        m = re.match(r"논리\s+([A-E])\s+(AND|OR|NOT|EOR|EAND|NAND|NOR)\s+([A-E])", raw, re.I)
-        rep = evaluate_slot_logic(m.group(1).upper(), m.group(2).upper(), m.group(3).upper())["detail"] if m else "예: 논리 A AND B"
+        expr = raw[3:].strip()
+        m = re.fullmatch(r"([A-E])\s+(AND|OR|NOT|EOR|XOR|EAND|NAND|NOR)\s+([A-E])", expr, re.I)
+        if m:
+            result = evaluate_slot_logic(m.group(1).upper(), m.group(2).upper(), m.group(3).upper())
+            rep = result.get("detail") or result.get("error", "연산 실패")
+        else:
+            try:
+                tree = parse_logic_query(expr, required=True)
+                if all(re.fullmatch(r"[A-Za-z]", t) for t in _logic_terms(tree)):
+                    rep = evaluate_multi_slot_logic(tree)
+                else:
+                    rep = _answer_search_query(expr)
+            except ValueError as exc:
+                rep = str(exc)
+    elif raw.startswith("검색 ") or (not raw.startswith("@") and _LOGIC_OPS.search(raw)):
+        rep = _answer_search_query(raw[3:].strip() if raw.startswith("검색 ") else raw)
     elif "슬롯" in raw and ("현황" in raw or "상태" in raw):
         with LOCK:
             sl = _load_state()["slots"]
@@ -1697,20 +2116,9 @@ def run_nl(cmd: str) -> dict:
         r = refresh_watch_links()
         rep = f"🔄 감시 웹 문서 {r['success']}/{r['checked']}건 점검 완료 (변경 {r['changed']}건)"
     elif "사용법" in raw or "도움" in raw:
-        rep = "사용 가능 명령: '트럼프 관세가 한국에 미치는 파급력은?'(질문 자동 검색·분석), '공통점 분석', '요약 정리', '논리 A AND B', '검색 파이썬', '@슬롯 키워드'"
+        rep = "사용 가능 명령: '트럼프 관세가 한국에 미치는 파급력은?'(질문 자동 검색·분석), '공통점 분석', '요약 정리', '논리 A AND B', '논리 (A 또는 B) 그리고 C 제외 D', '검색 중동 그리고 유가 제외 선물', '@슬롯 키워드'"
     else:
-        q = raw[3:].strip() if raw.startswith("검색 ") else raw
-        r = search_unified(q)
-        rows = r.get("rows", [])
-        if rows:
-            docs = _enrich_rows_for_qa(rows, max_docs=3)
-            if docs:
-                ans = _analyze_docs_hybrid(docs, user_question=q, log_to_chat=False)
-                rep = ans["reply"] if ans.get("ok") else ans.get("error", "")
-            else:
-                rep = f"🔍 「{q}」 최상위 검색 결과 ({len(rows)}건):\n" + "\n".join(f"• [{x['source']}] {x['title']}" for x in rows[:5])
-        else:
-            rep = f"🔍 「{q}」에 대한 최신 관련 자료를 찾지 못했습니다. 검색어를 조금 바꾸거나 공개 웹 URL을 직접 수집해 주세요."
+        rep = _answer_search_query(raw)
     with LOCK:
         st = _load_state()
         st["chat_history"] = (st.get("chat_history") or [])[-30:] + [{"role": "bot", "text": rep}]
@@ -1740,7 +2148,7 @@ HTML_M1 = f"""<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>
 
 <div class="panel">
 <div class="row" style="margin-bottom:8px">
-<input id="q-inp" list="omnibox-suggest" type="text" style="flex:1" placeholder="검색어 또는 @슬롯 / @히스토리 / @감시 스코프 입력..." onkeydown="if(event.key==='Enter')doSearch()" title="FTS5·HQP 로컬 검색 및 크로니엄 Omnibox 스타일 @슬롯/@히스토리/@감시 스코프 검색 지원">
+<input id="q-inp" list="omnibox-suggest" type="text" style="flex:1" placeholder="검색어 · 중동 그리고 유가 제외 선물 · @슬롯" onkeydown="if(event.key==='Enter')doSearch()" title="논리검색 최대 4개: 그리고(AND), 또는(OR), 제외(NOT), 괄호. 예: (중동 또는 유럽) 그리고 유가 제외 선물. 기존 @슬롯/@히스토리/@감시 지원">
 <datalist id="omnibox-suggest"><option value="@슬롯 "><option value="@히스토리 "><option value="@감시 "></datalist>
 <button type="button" class="primary" onclick="doSearch()">🔍 쿠글 결과 보기</button>
 <select id="default-site-select" onchange="onSiteChange()" title="기본 외부 검색 사이트 선택 (변경 시 쿠글 결과창에 바로 반영)"><option value="google">구글 (Google/통합)</option><option value="yahoo">야후 (Yahoo 크롤링)</option><option value="edge">엣지 (Bing 크롤링)</option></select>
@@ -1862,7 +2270,7 @@ HTML_M1 = f"""<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>
 </div></div>
 
 <script>{core.COMMON_TIP_AND_HELP_JS}
-let STATE={{slots:{{}},last_results:[],recent_queries:[],watch_links:[],chat_history:[]}};
+let STATE={{slots:{{}},last_results:[],last_related_results:[],recent_queries:[],watch_links:[],chat_history:[]}};
 let CUR_PAGE=1;
 const PAGE_SIZE=12;
 let LAST_LOGIC=null;
@@ -1879,6 +2287,7 @@ function swResTab(n){{
 async function load(){{
   const d=await apiJson('/api/m1/state');
   STATE=d;
+  LAST_ENGINE_NOTE=d.last_engine_note||'';
   document.getElementById('pol-badge').textContent=`주간 D-${{d.policy.weekly_remaining_days}} · 월간 D-${{d.policy.monthly_remaining_days}}`;
   document.getElementById('default-site-select').value=d.default_site||'google';
   document.getElementById('cse-url').value=d.cse_url||'';
@@ -1943,6 +2352,14 @@ function renderResults(){{
   const start=(CUR_PAGE-1)*PAGE_SIZE;
   const slice=rows.slice(start,start+PAGE_SIZE);
   document.getElementById('res-meta').textContent=`${{rows.length}}건 (P${{CUR_PAGE}}/${{totalPages}})`+(LAST_ENGINE_NOTE?` · ${{LAST_ENGINE_NOTE}}`:'');
+  const related=STATE.last_related_results||[];
+  const strict=STATE.last_search_scope==='logic_search';
+  const meta=document.getElementById('res-meta');
+  if(strict){{
+    meta.textContent='정확 일치 '+rows.length+'건 (P'+CUR_PAGE+'/'+totalPages+')';
+    meta.title=LAST_ENGINE_NOTE||'';
+  }}else{{meta.title='';}}
+  if(related.length)meta.textContent+=' · 관련 자료 '+related.length+'건 (별도)';
   let pg='';
   if(rows.length>0){{
     for(let i=1;i<=totalPages;i++){{
@@ -1979,7 +2396,54 @@ function renderResults(){{
         <button type="button" style="padding:4px 8px;font-size:12px" onclick="checkM5(${{gi}})">🛡️ 모듈 5 검사</button>
       </div>
     </div>`;
-  }}).join('')||'<div class="badge">검색 결과가 없습니다. 검색어를 입력하거나 웹 문서를 수집해 주세요.</div>';
+  }}).join('')||(strict?'<div class="badge">정확 일치 0건. 관련 자료는 전체 논리조건을 만족한 결과가 아닙니다.</div>':'<div class="badge">검색 결과가 없습니다. 검색어를 입력하거나 웹 문서를 수집해 주세요.</div>');
+  if(!rows.length&&related.length){{
+    const box=document.getElementById('res-box');
+    const heading=document.createElement('div');
+    heading.style.cssText='margin:10px 0 6px;color:#fbbf24;font-weight:bold';
+    heading.textContent='관련 자료 · 부분 일치 (정확 일치와 별도)';
+    box.appendChild(heading);
+    for(const r of related){{
+      const panel=document.createElement('div');
+      panel.className='res-item';
+      const title=document.createElement('b');
+      title.textContent='['+(r.source||'관련')+'] '+(r.title||'');
+      panel.appendChild(title);
+      const hits=r.matched_terms||[];
+      const evidence=document.createElement('div');
+      evidence.className='badge';
+      evidence.style.cssText='display:block;margin:4px 0;color:#fbbf24';
+      evidence.textContent='확인된 포함어 '+hits.length+'/'+(Number(r.match_total)||0)+': '+hits.join(', ');
+      panel.appendChild(evidence);
+      const u=String(r.url||'');
+      if(u.startsWith('https://')||u.startsWith('http://')){{
+        const a=document.createElement('a');
+        a.className='res-url';a.href=u;a.target='_blank';a.rel='noopener noreferrer';a.textContent=u;
+        panel.appendChild(a);
+      }}
+      const snippet=document.createElement('div');
+      snippet.style.cssText='font-size:12px;color:var(--muted)';
+      snippet.textContent=r.snippet||'';
+      panel.appendChild(snippet);
+      if(u.startsWith('https://')||u.startsWith('http://')){{
+        const btn=document.createElement('button');
+        btn.type='button';btn.textContent='🌐 본문 수집';
+        btn.style.marginTop='5px';btn.addEventListener('click',()=>fetchDirect(u));
+        panel.appendChild(btn);
+      }}
+      box.appendChild(panel);
+    }}
+  }}
+  if(strict&&LAST_ENGINE_NOTE){{
+    const detail=document.createElement('details');
+    detail.style.cssText='margin:8px 0;font-size:12px;color:var(--muted)';
+    const label=document.createElement('summary');
+    label.textContent='검색원 상세 및 논리식';
+    const body=document.createElement('div');
+    body.textContent=LAST_ENGINE_NOTE;
+    detail.appendChild(label);detail.appendChild(body);
+    document.getElementById('res-box').appendChild(detail);
+  }}
 }}
 
 function renderWatch(){{
@@ -2007,6 +2471,8 @@ async function _runSearchReq(q, site, siteOnly){{
   swResTab(2);
   LAST_ENGINE_NOTE='';
   STATE.last_results=[];
+  STATE.last_related_results=[];
+  STATE.last_search_scope='';
   document.getElementById('pager').innerHTML='';
   const qLabel=String(q||'').trim();
   document.getElementById('res-meta').textContent=qLabel?`🔍 "${{qLabel}}" 검색 중...`:'목록 불러오는 중...';
@@ -2017,15 +2483,17 @@ async function _runSearchReq(q, site, siteOnly){{
     const d=await apiJson('/api/m1/search',{{method:'POST',headers:{{'Content-Type':'application/json'}},body:JSON.stringify({{query:q,site,site_only:siteOnly}})}});
     if(seq!==SEARCH_SEQ)return;
     STATE.last_results=d.rows||[];
+    STATE.last_related_results=d.related_rows||[];
+    STATE.last_search_scope=d.scope||'';
     LAST_ENGINE_NOTE=d.engine_note||'';
     renderResults();
-    if(STATE.last_results.length===0){{
+    if(STATE.last_results.length===0&&d.scope!=='logic_search'){{
       document.getElementById('res-box').innerHTML=`<div class="badge" style="padding:10px">🔍 <b>${{esc(qLabel||'검색어')}}</b>에 대한 결과가 없습니다.${{LAST_ENGINE_NOTE?` (${{esc(LAST_ENGINE_NOTE)}})`:''}}</div>`;
     }}
     await load();
     if(d.engine_note&&(siteOnly||STATE.last_results.length===0))toast(d.engine_note);
     const autoEx=document.getElementById('auto-explain-cb');
-    if(autoEx&&autoEx.checked&&qLabel&&!qLabel.startsWith('@')&&STATE.last_results.length>0){{
+    if(autoEx&&autoEx.checked&&qLabel&&!qLabel.startsWith('@')&&d.scope!=='logic_search'&&STATE.last_results.length>0){{
       _autoExplainTop(qLabel, seq);
     }}
   }}catch(e){{
@@ -2077,6 +2545,8 @@ async function fetchDirect(url){{
       toast(d.message||'다이렉트 수집 완료');
       if(d.rows){{
         STATE.last_results=d.rows;
+        STATE.last_related_results=[];
+        STATE.last_search_scope='keyword_direct';
         LAST_ENGINE_NOTE=d.engine_note||'';
         CUR_PAGE=1;
         swResTab(2);
@@ -2388,6 +2858,9 @@ class M1Handler(BaseHTTPRequestHandler):
                 "5개 검색원 병렬 검색 + 관련도·최신성 정렬과 @슬롯/@히스토리/@감시 스코프 검색을 지원합니다.",
                 "공개 웹 수집 칸에 URL(한글 도메인·경로 포함)뿐 아니라 한글 키워드를 바로 입력해도 최신 문서를 다이렉트로 수집·색인합니다.",
                 "대화창에 단어 하나 또는 긴 질문을 입력하면 최상위 최신 자료를 읽어 핵심 설명·분야별 정리·출처를 답변합니다.",
+                "논리검색 예: (중동 또는 유럽) 그리고 유가 제외 선물. 최대 4개 검색어, AND/OR/NOT 및 괄호 지원. 웹은 제목·요약문 기준으로만 검사합니다.",
+                "정확 일치 0건이면 포함어가 일부 확인된 관련 자료를 별도 표시합니다. 관련 자료는 정확 일치 건수·자동 분석에 포함하지 않습니다.",
+                "대화창에서 논리 (A 또는 B) 그리고 C 제외 D로 슬롯 핵심어를 연산할 수 있습니다. 기존 A~E 저장 및 2슬롯 연산은 유지합니다.",
                 "5슬롯(A~E) 불리언 논리연산과 0원 로컬 TextRank · PC 무료 Ollama · 선택형 Gemini(3.5-flash-lite) 요약 엔진, 기기 내 번역 안내를 지원합니다.",
             ])
             return self._reply(200, page, "text/html")
@@ -2415,6 +2888,9 @@ class M1Handler(BaseHTTPRequestHandler):
                 "recent_queries": st.get("recent_queries", []),
                 "slots": st.get("slots", {}),
                 "last_results": st.get("last_results", []),
+                "last_related_results": st.get("last_related_results", []),
+                "last_engine_note": st.get("last_engine_note", ""),
+                "last_search_scope": st.get("last_search_scope", ""),
                 "watch_links": st.get("watch_links", []),
                 "chat_history": st.get("chat_history", []),
                 "policy": core.get_update_policy_status(),
@@ -2441,7 +2917,8 @@ class M1Handler(BaseHTTPRequestHandler):
                     _save_state(st)
                 return self._json(200, {"ok": True})
             if p == "/api/m1/search":
-                return self._json(200, search_unified(body.get("query", ""), str(body.get("site") or ""), bool(body.get("site_only"))))
+                r = search_unified(str(body.get("query") or ""), str(body.get("site") or ""), bool(body.get("site_only")))
+                return self._json(200 if r.get("ok") else 400, r)
             if p == "/api/m1/fetch":
                 r = collect_public_web_input(body.get("url", ""))
                 return self._json(200 if r.get("ok") else 400, r)
@@ -2506,17 +2983,19 @@ def main() -> None:
     ap.add_argument("--port", type=int, default=DEFAULT_PORT)
     ap.add_argument("--lan", action="store_true")
     ap.add_argument("--open-browser", action="store_true")
+    ap.add_argument("--reset-workspace", action="store_true")
     args, _ = ap.parse_known_args()
     if args.lan:
         os.environ["NK_LAN_MODE"] = "1"
     _init_db()
     bind_h = core.get_bind_host()
     srv = ThreadingHTTPServer((bind_h, args.port), M1Handler)
-    try:
-        reset_startup_workspace()
-    except Exception:
-        srv.server_close()
-        raise
+    if args.reset_workspace:
+        try:
+            reset_startup_workspace()
+        except Exception:
+            srv.server_close()
+            raise
     SERVER_REF["server"] = srv
     print(f"New KOOGLE M1 v{M1_VERSION} listening on {bind_h or 'ALL'}:{args.port}")
     if args.open_browser:

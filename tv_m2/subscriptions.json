@@ -1,0 +1,124 @@
+{
+  "schema_version": 2,
+  "playlists": [],
+  "channels": [
+    {
+      "id": "ch_starter_akamai",
+      "name": "Akamai 1080p 실시간 라이브",
+      "url": "https://cph-p2p-msl.akamaized.net/hls/live/2000341/test/master.m3u8",
+      "category": "실시간 라이브",
+      "use_proxy": false,
+      "stream_type": "hls",
+      "created_at": 1735000000
+    },
+    {
+      "id": "ch_starter_unified",
+      "name": "Unified 24/7 실시간 시계",
+      "url": "https://demo.unified-streaming.com/k8s/live/stable/live.isml/.m3u8",
+      "category": "실시간 라이브",
+      "use_proxy": false,
+      "stream_type": "hls",
+      "created_at": 1735000001
+    },
+    {
+      "id": "ch_yt_ytn",
+      "name": "YTN 24시간 뉴스 (유튜브 뉴스)",
+      "url": "https://www.youtube.com/@ytnnews24/live",
+      "category": "유튜브 뉴스",
+      "use_proxy": true,
+      "stream_type": "streamlink",
+      "created_at": 1735000002
+    },
+    {
+      "id": "ch_yt_yonhap",
+      "name": "연합뉴스TV 24시간 뉴스 (유튜브 뉴스)",
+      "url": "https://www.youtube.com/@yonhapnewstv23/live",
+      "category": "유튜브 뉴스",
+      "use_proxy": true,
+      "stream_type": "streamlink",
+      "created_at": 1735000003
+    },
+    {
+      "id": "ch_yt_kbs",
+      "name": "KBS News 실시간 (유튜브 뉴스)",
+      "url": "https://www.youtube.com/@newskbs/live",
+      "category": "유튜브 뉴스",
+      "use_proxy": true,
+      "stream_type": "streamlink",
+      "created_at": 1735000004
+    },
+    {
+      "id": "ch_yt_mbc",
+      "name": "MBCNEWS 실시간 (유튜브 뉴스)",
+      "url": "https://www.youtube.com/@MBCNEWS11/live",
+      "category": "유튜브 뉴스",
+      "use_proxy": true,
+      "stream_type": "streamlink",
+      "created_at": 1735000005
+    },
+    {
+      "id": "ch_yt_sbs",
+      "name": "SBS 뉴스 실시간 (유튜브 뉴스)",
+      "url": "https://www.youtube.com/@sbsnews8/live",
+      "category": "유튜브 뉴스",
+      "use_proxy": true,
+      "stream_type": "streamlink",
+      "created_at": 1735000006
+    },
+    {
+      "id": "ch_yt_jtbc",
+      "name": "JTBC News 실시간 (유튜브 뉴스)",
+      "url": "https://www.youtube.com/@jtbc_news/live",
+      "category": "유튜브 뉴스",
+      "use_proxy": true,
+      "stream_type": "streamlink",
+      "created_at": 1735000007
+    },
+    {
+      "id": "ch_yt_france24",
+      "name": "France 24 English (유튜브 뉴스)",
+      "url": "https://www.youtube.com/user/france24english/live",
+      "category": "유튜브 뉴스",
+      "use_proxy": true,
+      "stream_type": "streamlink",
+      "created_at": 1735000008
+    },
+    {
+      "id": "ch_yt_dwnews",
+      "name": "DW News (유튜브 뉴스)",
+      "url": "https://www.youtube.com/user/deutschewelleenglish/live",
+      "category": "유튜브 뉴스",
+      "use_proxy": true,
+      "stream_type": "streamlink",
+      "created_at": 1735000009
+    },
+    {
+      "id": "ch_yt_euronews",
+      "name": "Euronews English (유튜브 뉴스)",
+      "url": "https://www.youtube.com/user/Euronews/live",
+      "category": "유튜브 뉴스",
+      "use_proxy": true,
+      "stream_type": "streamlink",
+      "created_at": 1735000010
+    },
+    {
+      "id": "ch_yt_nature_explore",
+      "name": "Explore Live Nature Cams (유튜브 자연)",
+      "url": "https://www.youtube.com/channel/UC-2KSeUU5SMCX6XLRD-AEvw/live",
+      "category": "유튜브 자연",
+      "use_proxy": true,
+      "stream_type": "streamlink",
+      "created_at": 1735000011
+    },
+    {
+      "id": "ch_nature_nasa",
+      "name": "NASA TV Public Live (우주·지구)",
+      "url": "https://ntv1.akamaized.net/hls/live/2014075/NASA-NTV1-HLS/master.m3u8",
+      "category": "유튜브 자연",
+      "use_proxy": false,
+      "stream_type": "hls",
+      "created_at": 1735000012
+    }
+  ],
+  "favorites": []
+}

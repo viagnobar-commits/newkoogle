@@ -2,10 +2,8 @@
 """
 뉴 쿠글 (New KOOGLE) · 공통 코어 & 철통 보안 엔진 (new_koogle_core.py, v2.0.0)
 ================================================================================
-- 개인 전용 로컬 호스트(127.0.0.1) 단독 실행 · GitHub/Google Drive 완전 분리
-- 1인 전용 강화 로그인(초기 ID: HOOgoo~~6544 · PBKDF2-SHA256 150,000회 솔트 해시 보관)
-  * 프로세스 간 안전 세션 공유(HMAC-SHA256 서명 + HttpOnly 쿠키/토큰 헤더)
-  * 5회 오류 시 60초 잠금 · 비밀번호 변경 · 이메일(viag.nobar@gmail.com) 확인/재설정
+- 로컬 호스트(127.0.0.1) 및 선택형 같은 Wi-Fi(--lan) 실행 · 외부 인터넷 노출 차단
+- 로그인 없는 공개 실행판 (개인정보·이메일·인증 해시 미포함)
 - ENC1(HMAC-SHA256 인증 암호화) 금고 · SSRF(사설망/리다이렉트) 차단 · HTML 이스케이프
 - 주간(7일) / 월간(30일) 최신 웹 문서·링크 업데이트 철칙 추적
 ================================================================================
@@ -19,6 +17,7 @@ import ipaddress
 import json
 import os
 import secrets
+import shutil
 import smtplib
 import socket
 import sqlite3
@@ -35,7 +34,7 @@ if getattr(sys, "frozen", False):
 else:
     BASE_DIR = Path(__file__).resolve().parent if "__file__" in globals() else Path.cwd()
 
-NEW_KOOGLE_VERSION = "2.0.0-final"
+NEW_KOOGLE_VERSION = "2.2.1-final"
 VAULT_KEY_PATH = BASE_DIR / "new_koogle_vault.key"
 UPDATE_LOG_PATH = BASE_DIR / "new_koogle_update_policy.json"
 BACKUP_DIR = BASE_DIR / "new_koogle_backups"
@@ -44,6 +43,7 @@ STAGING_DIR = BASE_DIR / "new_koogle_staging"
 PORTS = {
     "hub": 8890,
     "m1": 8891,
+    "m2": 8892,
     "m3": 8893,
     "m4": 8894,
     "m5": 8895,
@@ -53,6 +53,7 @@ PORTS = {
 MODULE_REGISTRY = [
     {"id": "hub", "no": 0, "name": "뉴 쿠글 중앙 허브", "file": "new_koogle_hub.py", "port": 8890},
     {"id": "m1", "no": 1, "name": "모듈 1 · 통합검색·웹문서·논리연산", "file": "new_koogle_m1_portal.py", "port": 8891},
+    {"id": "m2", "no": 2, "name": "모듈 2 · 스마트 TV (On-Demand)", "file": "new_koogle_m2_tv.py", "port": 8892, "on_demand": True},
     {"id": "m3", "no": 3, "name": "모듈 3 · 재가요양센터 2026 통합관리", "file": "new_koogle_m3_care.py", "port": 8893},
     {"id": "m4", "no": 4, "name": "모듈 4 · AI 음악 (0원 무료 + Lyria)", "file": "new_koogle_m4_music.py", "port": 8894},
     {"id": "m5", "no": 5, "name": "모듈 5 · 철통 보안·백신·무결성", "file": "new_koogle_m5_security.py", "port": 8895},
@@ -253,12 +254,8 @@ def sha256_file(path: Path) -> str:
 
 def stop_local_port(port: int) -> bool:
     try:
-        conn = http.client.HTTPConnection("127.0.0.1", port, timeout=1.5)
-        sess = _load_sessions()
-        tok = next(iter(sess.keys()), "")
+        conn = http.client.HTTPConnection("127.0.0.1", port, timeout=2.0)
         hdrs = {"Content-Type": "application/json", "Host": f"127.0.0.1:{port}"}
-        if tok:
-            hdrs["X-NewKoogle-Token"] = tok
         conn.request("POST", "/api/shutdown", body=b"{}", headers=hdrs)
         resp = conn.getresponse()
         resp.read()
@@ -268,8 +265,103 @@ def stop_local_port(port: int) -> bool:
         return False
 
 
+def probe_new_koogle_hub(port: int) -> bool:
+    try:
+        conn = http.client.HTTPConnection("127.0.0.1", port, timeout=1.5)
+        conn.request("GET", "/api/hub/state", headers={"Host": f"127.0.0.1:{port}"})
+        resp = conn.getresponse()
+        resp.read()
+        conn.close()
+        return resp.status in (200, 401)
+    except Exception:
+        return False
+
+
+def backup_all_data(reason: str = "auto", keep: int = 10) -> dict:
+    """SQLite DB 온라인 백업 + JSON 상태 파일 안전 스냅샷 + 오래된 임시파일 정리."""
+    snap_root = BACKUP_DIR / "data_snapshots"
+    snap_root.mkdir(parents=True, exist_ok=True)
+    stamp = time.strftime("%Y%m%d_%H%M%S")
+    safe_reason = "".join(c for c in (reason or "auto") if c.isalnum() or c in ("_", "-"))[:20] or "auto"
+    dest = snap_root / f"{stamp}_{safe_reason}"
+    dest.mkdir(parents=True, exist_ok=True)
+
+    backed_files = []
+    # 1) SQLite DB 온라인 백업 (실행 중에도 손상 없이 일관된 스냅샷 생성)
+    for db_p in sorted(BASE_DIR.glob("*.sqlite3")):
+        try:
+            src_conn = sqlite3.connect(str(db_p), timeout=5.0)
+            dst_conn = sqlite3.connect(str(dest / db_p.name))
+            with dst_conn:
+                src_conn.backup(dst_conn)
+            dst_conn.close()
+            src_conn.close()
+            backed_files.append(db_p.name)
+        except Exception:
+            try:
+                (dest / db_p.name).write_bytes(db_p.read_bytes())
+                backed_files.append(db_p.name)
+            except Exception:
+                pass
+
+    # 2) JSON 상태·정책·무결성 파일, tv_m2 설정/구독 및 볼트 키 백업
+    tv_dir = BASE_DIR / "tv_m2"
+    if tv_dir.is_dir():
+        for tv_name in ("config.json", "subscriptions.json", "player_state.json"):
+            tp = tv_dir / tv_name
+            if tp.is_file():
+                try:
+                    (dest / f"tv_m2_{tv_name}").write_bytes(tp.read_bytes())
+                    backed_files.append(f"tv_m2/{tv_name}")
+                except Exception:
+                    pass
+    for jf in sorted(BASE_DIR.glob("new_koogle_*.json")):
+        try:
+            (dest / jf.name).write_bytes(jf.read_bytes())
+            backed_files.append(jf.name)
+        except Exception:
+            pass
+    if VAULT_KEY_PATH.exists():
+        try:
+            (dest / VAULT_KEY_PATH.name).write_bytes(VAULT_KEY_PATH.read_bytes())
+            backed_files.append(VAULT_KEY_PATH.name)
+        except Exception:
+            pass
+
+    # 3) 빈 스냅샷이면 정리, 아니면 최근 keep개만 유지
+    if not backed_files:
+        try:
+            dest.rmdir()
+        except Exception:
+            pass
+    else:
+        snaps = sorted([d for d in snap_root.iterdir() if d.is_dir()], key=lambda d: d.name)
+        for old_d in snaps[:-max(1, int(keep))]:
+            shutil.rmtree(old_d, ignore_errors=True)
+
+    # 4) 1시간 이상 지난 잔여 .tmp 임시파일 정리
+    cleaned_tmp = 0
+    now = time.time()
+    for tmp_p in BASE_DIR.glob("*.tmp"):
+        try:
+            if (now - tmp_p.stat().st_mtime) > 3600:
+                tmp_p.unlink()
+                cleaned_tmp += 1
+        except Exception:
+            pass
+
+    return {
+        "ok": True,
+        "count": len(backed_files),
+        "files": backed_files,
+        "dir": str(dest) if backed_files else "",
+        "cleaned_tmp": cleaned_tmp,
+        "message": f"데이터 {len(backed_files)}개 안전 백업 완료 (임시파일 {cleaned_tmp}개 정리)",
+    }
+
+
 def is_lan_mode() -> bool:
-    return False
+    return (os.environ.get("NK_LAN_MODE") == "1") or ("--lan" in sys.argv)
 
 
 def get_bind_host() -> str:
@@ -398,7 +490,7 @@ def inject_help_and_tip(html_text: str, module_title: str, help_lines: list[str]
         f'<strong>📘 {html.escape(module_title)} 도우미 (F1)</strong>'
         f'<button type="button" onclick="document.getElementById(\'help-modal\').hidden=true">닫기</button></div>'
         f'<ul style="padding-left:18px;line-height:1.55;margin:0">{items}</ul>'
-        f'<div class="badge" style="margin-top:10px;display:block">공개 테스트판 · 로그인 없음 · 로컬 실행 권장 · 주간(7일)/월간(30일) 업데이트 철칙 적용</div>'
+        f'<div class="badge" style="margin-top:10px;display:block">로컬 실행 권장(127.0.0.1 / 선택형 --lan) · 로그인 없음 · 주간(7일)/월간(30일) 업데이트 철칙 적용</div>'
         f'</div></div><div id="koogle-tip"></div>'
     )
     return html_text.replace("</body>", modal + "</body>") if "</body>" in html_text else (html_text + modal)

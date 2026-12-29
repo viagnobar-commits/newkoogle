@@ -963,7 +963,7 @@ let LAST_W='', LAST_M='', CUR_RADIO_URL='', CUR_YT_EXT='', TEA_TID=null, TEA_END
 const au=document.getElementById('player');
 const rau=document.getElementById('radio-au');
 au.volume=0.85; rau.volume=0.80;
-function hdr(){{const t=localStorage.getItem('nk_auth_tok')||'';return t?{{'Content-Type':'application/json','X-NewKoogle-Token':t}}:{{'Content-Type':'application/json'}};}}
+function hdr(){{return {{'Content-Type':'application/json'}};}}
 function swTab(name){{
   ['compose','offline','online','tea'].forEach(t=>{{
     document.getElementById('tab-'+t).hidden=(name!==t);

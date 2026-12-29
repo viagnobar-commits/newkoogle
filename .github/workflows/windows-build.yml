@@ -21,6 +21,9 @@ jobs:
       - name: Install PyInstaller
         run: python -m pip install pyinstaller
 
+      - name: Run tests
+        run: python -m unittest discover -v
+
       - name: Check source
         run: python new_koogle_launcher.py --check
 
@@ -30,6 +33,7 @@ jobs:
           $modules = @(
             "new_koogle_hub",
             "new_koogle_m1_portal",
+            "new_koogle_m2_tv",
             "new_koogle_m3_care",
             "new_koogle_m4_music",
             "new_koogle_m5_security",
@@ -37,13 +41,18 @@ jobs:
             "new_koogle_launcher"
           )
           foreach ($module in $modules) {
-            python -m PyInstaller --noconfirm --onefile --name $module "$module.py"
+            python -m PyInstaller --paths tv_m2 --noconfirm --onefile --name $module "$module.py"
             if ($LASTEXITCODE -ne 0) { exit 1 }
           }
+
+          Copy-Item tv_m2 dist/tv_m2 -Recurse
+          Copy-Item new_koogle_*.py dist/
+          Copy-Item nk_*.py dist/
+          Copy-Item README.md dist/
 
       - name: Upload Windows package
         uses: actions/upload-artifact@v4
         with:
-          name: NEW-KOOGLE-Windows-v39
-          path: dist/*.exe
+          name: NEW-KOOGLE-Windows-v39.6-R3
+          path: dist/
           if-no-files-found: error

@@ -15,7 +15,7 @@ from urllib.parse import urlsplit
 import new_koogle_core as core
 import new_koogle_launcher as launcher
 
-HUB_VERSION = "2.1.0-final"
+HUB_VERSION = "2.2.2-R2"
 DEFAULT_PORT = core.PORTS["hub"]
 STATE_PATH = core.BASE_DIR / "new_koogle_hub_state.json"
 LOCK = threading.Lock()
@@ -37,8 +37,9 @@ def start_all_modules() -> dict:
         st = _load_state()
         st["auto_start_all"] = True
         _save_state(st)
-    ok_n = sum(1 for m in core.MODULE_REGISTRY if m["no"] > 0 and launcher.launch_one(m["id"], m["file"], m["port"]))
-    return {"ok": ok_n == sum(m["no"] > 0 for m in core.MODULE_REGISTRY), "started": ok_n, "message": f"모듈 {ok_n}개 실행 완료 (다음 실행 시 자동 전체 실행 기억됨)"}
+    auto_mods = [m for m in core.MODULE_REGISTRY if m["no"] > 0 and not m.get("on_demand")]
+    ok_n = sum(1 for m in auto_mods if launcher.launch_one(m["id"], m["file"], m["port"]))
+    return {"ok": ok_n == len(auto_mods), "started": ok_n, "message": f"기본 모듈 {ok_n}개 실행 완료 (모듈 2 스마트 TV는 탭 클릭 시 필요 실행)"}
 
 
 def stop_all_modules(clear_auto: bool = True) -> dict:
@@ -144,6 +145,7 @@ HTML_HUB = f"""<!doctype html><html lang="ko"><head><meta charset="utf-8"><title
 <button type="button" class="danger" onclick="stopAll()">⏹ 전체 중지</button>
 <button type="button" onclick="chkAll()">🧪 종합 점검</button>
 <button type="button" onclick="exportTxt()">📄 .TXT 동기화</button>
+<button type="button" onclick="backupData()" title="SQLite DB와 상태 JSON을 손상 없이 스냅샷 백업하고 임시파일을 정리합니다.">💾 데이터 백업·정리</button>
 <button type="button" onclick="mkShortcut()" title="Windows 바탕화면에 원클릭 실행 아이콘 생성">📌 바탕화면 아이콘</button>
 <label class="badge" title="PC 켤 때 자동 실행 여부 (선택)"><input id="win-start" type="checkbox" onchange="setStartup(this.checked)"> 부팅 자동실행</label>
 <button type="button" class="green" onclick="openManual()" title="전 모듈 사용설명서 보기 · 화면 편집 · A4 인쇄/PDF 저장">📖 사용설명서</button>
@@ -156,34 +158,16 @@ HTML_HUB = f"""<!doctype html><html lang="ko"><head><meta charset="utf-8"><title
 <div class="row"><strong id="ws-title">모듈</strong><span id="ws-port" class="badge"></span></div>
 <div class="row"><button type="button" onclick="reloadMod()">🔄 새로고침</button><button type="button" class="primary" onclick="showHome()">🏠 허브 목록으로</button></div>
 </div>
-<iframe id="mod-frame" title="뉴 쿠글 모듈 창" style="width:100%;height:calc(100vh - 205px);min-height:560px;border:1px solid #2c3e5e;border-radius:10px;background:#0b1220"></iframe>
+<iframe id="mod-frame" allow="autoplay; fullscreen" title="뉴 쿠글 모듈 창" style="width:100%;height:calc(100vh - 205px);min-height:560px;border:1px solid #2c3e5e;border-radius:10px;background:#0b1220"></iframe>
 </div>
 </div>
 <script>{core.COMMON_TIP_AND_HELP_JS}
 let ACTIVE_MOD_ID='';
 let LAST_MODS=[];
-function withEmptyM2Slot(mods){{
-  const out=[];
-  let inserted=false;
-  for(const m of (mods||[])){{
-    if(!inserted && Number(m.no)>2){{
-      out.push({{id:'m2_empty',no:2,name:'모듈 2 · (빈 공간 · 소스 보관 중)',port:'-',running:false,empty:true}});
-      inserted=true;
-    }}
-    out.push(m);
-  }}
-  if(!inserted){{
-    out.push({{id:'m2_empty',no:2,name:'모듈 2 · (빈 공간 · 소스 보관 중)',port:'-',running:false,empty:true}});
-  }}
-  return out;
-}}
 function renderTabs(){{
   const bar=document.getElementById('ws-tabs');
   const homeBtn=`<button type="button" id="tab-home" class="tabbtn ${{ACTIVE_MOD_ID===''?'active':''}}" onclick="showHome()">🏠 허브 목록</button>`;
-  const modBtns=withEmptyM2Slot(LAST_MODS).map(m=>m.empty
-    ? `<button type="button" class="tabbtn" disabled style="opacity:0.45;border-style:dashed;cursor:default" title="모듈 2 자리는 현재 비워두고 archived_modules 폴더에 소스를 보존 중입니다.">▫ 모듈 2 (빈 공간)</button>`
-    : `<button type="button" class="tabbtn ${{ACTIVE_MOD_ID===m.id?'active':''}}" onclick="openMod('${{m.id}}',${{m.port}},'${{esc(m.name)}}')">${{m.running?'🟢':'⚪'}} ${{esc(m.name.split('·')[0].trim())}}</button>`
-  ).join('');
+  const modBtns=(LAST_MODS||[]).map(m=>`<button type="button" class="tabbtn ${{ACTIVE_MOD_ID===m.id?'active':''}}" onclick="openMod('${{m.id}}',${{m.port}},'${{esc(m.name)}}')">${{m.running?'🟢':'⚪'}} ${{esc(m.name)}}</button>`).join('');
   bar.innerHTML=homeBtn+modBtns;
 }}
 function showHome(){{
@@ -203,24 +187,23 @@ async function openMod(id,port,name){{
     document.getElementById('ws-port').textContent=location.hostname+':'+port;
     const fr=document.getElementById('mod-frame');
     const targetUrl=location.protocol+'//'+location.hostname+':'+port+'/';
-    if(fr.getAttribute('data-mod')!==id||!fr.src){{fr.src=targetUrl;fr.setAttribute('data-mod',id);}}
+    if(id==='m2'||fr.getAttribute('data-mod')!==id||!fr.src){{fr.src=targetUrl;fr.setAttribute('data-mod',id);}}
     renderTabs();
     loadState();
   }}catch(e){{toast(e.message);}}
 }}
 function reloadMod(){{const fr=document.getElementById('mod-frame');if(fr.src)fr.src=fr.src;}}
 function openManual(){{window.open('/manual','_blank','noopener');}}
-async function loadState(){{const d=await apiJson('/api/hub/state');LAST_MODS=d.modules||[];document.getElementById('pol-badge').textContent=`주간 D-${{d.policy.weekly_remaining_days}} · 월간 D-${{d.policy.monthly_remaining_days}}`;const lb=document.getElementById('lan-badge');if(lb){{if(d.lan_mode){{lb.textContent=`📱 모바일 Wi-Fi: ${{d.lan_url}}`;lb.style.color='#4ade80';}}else{{lb.textContent='🔒 PC 단독(127.0.0.1)';lb.style.color='#93c5fd';}}}}document.getElementById('win-start').checked=Boolean(d.win_startup);document.getElementById('mod-rows').innerHTML=withEmptyM2Slot(LAST_MODS).map(m=>m.empty
-  ? `<tr style="opacity:0.62"><td><b>${{esc(m.name)}}</b></td><td>-</td><td>⏸ 비어 있음</td><td><span class="badge" style="border-style:dashed">보존 중 (대기)</span></td></tr>`
-  : `<tr><td><b>${{esc(m.name)}}</b></td><td>${{m.port}}</td><td>${{m.running?'🟢 실행 중':'⚪ 대기'}}</td><td><button type="button" class="primary" onclick="openMod('${{m.id}}',${{m.port}},'${{esc(m.name)}}')">열기</button></td></tr>`
+async function loadState(){{const d=await apiJson('/api/hub/state');LAST_MODS=d.modules||[];document.getElementById('pol-badge').textContent=`주간 D-${{d.policy.weekly_remaining_days}} · 월간 D-${{d.policy.monthly_remaining_days}}`;const lb=document.getElementById('lan-badge');if(lb){{if(d.lan_mode){{lb.textContent=`📱 모바일 Wi-Fi: ${{d.lan_url}}`;lb.style.color='#4ade80';}}else{{lb.textContent='🔒 PC 단독(127.0.0.1)';lb.style.color='#93c5fd';}}}}document.getElementById('win-start').checked=Boolean(d.win_startup);document.getElementById('mod-rows').innerHTML=LAST_MODS.map(m=>`<tr><td><b>${{esc(m.name)}}</b></td><td>${{m.port}}</td><td>${{m.running?'🟢 실행 중':'⚪ 대기'}}</td><td><button type="button" class="primary" onclick="openMod('${{m.id}}',${{m.port}},'${{esc(m.name)}}')">열기</button></td></tr>`
 ).join('');renderTabs();}}
 async function startAll(){{const d=await apiJson('/api/hub/start_all',{{method:'POST',headers:{{'Content-Type':'application/json'}},body:'{{}}'}});toast(d.message);loadState();}}
 async function stopAll(){{const d=await apiJson('/api/hub/stop_all',{{method:'POST',headers:{{'Content-Type':'application/json'}},body:'{{}}'}});toast(d.message);showHome();}}
 async function chkAll(){{const d=await apiJson('/api/hub/check',{{method:'POST',headers:{{'Content-Type':'application/json'}},body:'{{}}'}});toast(d.ok?'전 모듈 문법·무결성 통과!':'일부 모듈 점검 필요');}}
 async function exportTxt(){{const d=await apiJson('/api/hub/export_txt',{{method:'POST',headers:{{'Content-Type':'application/json'}},body:'{{}}'}});toast(`.TXT 사본 ${{d.count}}개 동기화 완료`);}}
+async function backupData(){{const d=await apiJson('/api/hub/backup_data',{{method:'POST',headers:{{'Content-Type':'application/json'}},body:'{{}}'}});toast(d.message||`데이터 ${{d.count}}개 백업 완료`);}}
 async function mkShortcut(){{try{{const d=await apiJson('/api/hub/shortcut',{{method:'POST',headers:{{'Content-Type':'application/json'}},body:'{{}}'}});toast(d.message);}}catch(e){{toast(e.message);}}}}
 async function setStartup(en){{try{{const d=await apiJson('/api/hub/startup',{{method:'POST',headers:{{'Content-Type':'application/json'}},body:JSON.stringify({{enable:en}})}});toast(d.message);}}catch(e){{toast(e.message);}}}}
-loadState();
+loadState().catch(e=>toast('목록 조회 실패 '+e.message));
 </script></body></html>"""
 
 
@@ -282,7 +265,7 @@ MANUAL_HTML = """<!doctype html>
 
 <main id="manual-body" class="sheet">
   <h1>뉴 쿠글 (New KOOGLE) 통합 사용설명서</h1>
-  <p style="color:#475569"><b>개인 전용 로컬 통합 시스템</b> · 0원 무료 기본 동작 · 1인 전용 인증 · PC 단독(127.0.0.1) 및 같은 Wi-Fi 모바일(--lan) 지원</p>
+  <p style="color:#475569"><b>개인 전용 로컬 통합 시스템</b> · 0원 무료 기본 동작 · 로그인 없음 · PC 단독(127.0.0.1) 및 같은 Wi-Fi 모바일(--lan) 지원</p>
 
   <div class="note-box">
     <b>💡 이 매뉴얼 사용법:</b> 상단 <b>[✏️ 화면 편집 켜기]</b>를 누르면 본문을 메모장처럼 직접 수정할 수 있고, <b>[💾 편집 내용 저장]</b>으로 브라우저에 보관할 수 있습니다. <b>[🖨️ 인쇄 / PDF 저장]</b>을 누르면 상단 도구줄 없이 깔끔한 A4 문서로 인쇄됩니다.
@@ -293,19 +276,20 @@ MANUAL_HTML = """<!doctype html>
     <tr><th>모듈명</th><th>포트</th><th>핵심 역할</th></tr>
     <tr><td><b>중앙 허브</b> (<code>new_koogle_hub.py</code>)</td><td>8890</td><td>단일 통합 창에서 전 모듈 실행·전환·점검·.TXT 동기화·사용설명서 열기</td></tr>
     <tr><td><b>모듈 1 · 통합 포털</b> (<code>new_koogle_m1_portal.py</code>)</td><td>8891</td><td>병렬 웹 검색, 한글 키워드 다이렉트 수집, 5슬롯(A~E) 논리연산, 대화창 자동 설명</td></tr>
+    <tr><td><b>모듈 2 · 스마트 TV</b> (<code>new_koogle_m2_tv.py</code>)</td><td>8892</td><td>실시간 HLS·유튜브 뉴스 TV 시청, 채널 구독 관리 (탭 클릭 시 On-Demand 로컬 실행)</td></tr>
     <tr><td><b>모듈 3 · 재가요양센터</b> (<code>new_koogle_m3_care.py</code>)</td><td>8893</td><td>2026·2027(보험료율 0.9994%) 수가·한도 계산, 26개 평가지표, 서식 날짜 사슬 검증</td></tr>
     <tr><td><b>모듈 4 · AI 음악 스튜디오</b> (<code>new_koogle_m4_music.py</code>)</td><td>8894</td><td>한국 가요 12장르 작사·작곡(0원 WAV/MIDI), 오프라인·온라인 플레이어, 차와 음악</td></tr>
     <tr><td><b>모듈 5 · 철통 보안</b> (<code>new_koogle_m5_security.py</code>)</td><td>8895</td><td>YARA 패턴·샤논 엔트로피·헤더 위장 검사, URL 피싱/SSRF 차단, SHA-256 무결성 감시</td></tr>
     <tr><td><b>모듈 6 · 업데이트 &amp; 롤백</b> (<code>new_koogle_m6_updater.py</code>)</td><td>8896</td><td>주간(7일)/월간(30일) 업데이트 추적, .TXT 일괄 동기화, 원클릭 직전 백업 롤백</td></tr>
   </table>
-  <p><small>※ 모듈 2(주식 퀀트)는 <code>archived_modules/</code> 폴더에 별도 보관되어 있습니다.</small></p>
+  <p><small>※ 모듈 2는 스마트 TV(On-Demand, 로컬 127.0.0.1:8892 전용)로 동작하며, 허브 전체 실행 시에는 트래픽 절약을 위해 자동 시작하지 않고 탭을 누를 때 실행됩니다.</small></p>
 
   <h2>2. 실행 방법 (PC 단독 &amp; 안드로이드 모바일 Wi-Fi)</h2>
   <ul>
     <li><b>리눅스 민트 (PC 단독 127.0.0.1)</b>: 터미널에서 <code>./new_koogle_start.sh</code> 실행</li>
     <li><b>안드로이드 스마트폰 함께 쓰기 (같은 Wi-Fi)</b>: PC에서 <code>./new_koogle_start_mobile.sh</code> 실행 후, 허브 상단 초록색 배지(<code>📱 모바일 Wi-Fi: http://&lt;PC_IP&gt;:8890/</code>) 주소를 스마트폰 크롬 브라우저에 입력해 접속</li>
     <li><b>Windows</b>: <code>new_koogle_start.bat</code> 더블클릭 (<code>new_koogle_build_exe.bat</code>로 .exe 빌드 가능)</li>
-    <li>공개 테스트판: 로그인 없이 실행합니다. 외부 인터넷에 노출하지 마세요.</li>
+    <li>로컬 실행 권장: 로그인 없이 바로 실행됩니다. 외부 인터넷에 직접 노출하지 마세요.</li>
   </ul>
 
   <h2>3. 모듈별 상세 사용법</h2>
@@ -416,12 +400,12 @@ class HubHandler(BaseHTTPRequestHandler):
             return self._reply(200, MANUAL_HTML, "text/html")
         if p == "/":
             page = core.inject_help_and_tip(HTML_HUB, "뉴 쿠글 중앙 허브", [
-                "GitHub 및 기존 Google Drive KOOGLE과 분리된 공개 테스트용 통합 허브입니다.",
+                "로컬 PC(127.0.0.1) 및 같은 Wi-Fi(--lan)에서 바로 실행하는 뉴 쿠글 통합 허브입니다.",
                 "▶ 전체 실행을 한 번 누르면 이후 허브를 켤 때 등록된 모듈(1·3·4·5·6)을 자동으로 함께 실행합니다.",
                 "각 모듈의 [열기] 버튼이나 상단 탭을 누르면 새 창을 띄우지 않고 현재 허브 창 안에서 바로 전환됩니다.",
                 "📖 사용설명서 버튼을 누르면 전 모듈 매뉴얼을 새 탭에서 열고 화면 편집·저장·A4 인쇄할 수 있습니다.",
                 "📱 --lan 모드(new_koogle_start_mobile.sh)로 실행하면 같은 Wi-Fi 안드로이드 스마트폰에서도 접속할 수 있습니다.",
-                "📌 바탕화면 아이콘 버튼으로 원클릭 실행 바로가기를 만들 수 있습니다.",
+                "📌 바탕화면 아이콘으로 원클릭 실행하며, 재실행 시 기존 서버를 안전 종료하고 데이터를 자동 백업합니다.",
             ])
             return self._reply(200, page, "text/html")
         if p == "/api/hub/state":
@@ -447,6 +431,8 @@ class HubHandler(BaseHTTPRequestHandler):
                 return self._json(200, {"ok": launcher.check_all()})
             if p == "/api/hub/export_txt":
                 return self._json(200, {"ok": True, "count": launcher.export_txt()})
+            if p == "/api/hub/backup_data":
+                return self._json(200, core.backup_all_data("manual"))
             if p == "/api/hub/shortcut":
                 r = create_desktop_shortcut()
                 return self._json(200 if r.get("ok") else 400, r)
@@ -478,12 +464,44 @@ def main() -> None:
     args, _ = ap.parse_known_args()
     if args.lan:
         os.environ["NK_LAN_MODE"] = "1"
-    import socket
-    for port in [args.port] + [m["port"] for m in core.MODULE_REGISTRY if m["no"] > 0]:
+    import socket, time
+    # 시작 전 기존 DB·상태 데이터 안전 백업 및 임시파일 정리
+    bk = core.backup_all_data("startup")
+    if bk.get("count"):
+        print(f"[DATA SAFE] {bk['message']}")
+
+    watch_ports = [args.port] + [m["port"] for m in core.MODULE_REGISTRY if m["no"] > 0]
+    busy_ports = []
+    for port in watch_ports:
         with socket.socket() as probe:
             if probe.connect_ex(('127.0.0.1', port)) == 0:
-                print(f"Port {port} already in use. Stop the previous server and retry.")
-                sys.exit(1)
+                busy_ports.append(port)
+
+    if busy_ports:
+        print(f"[RESTART] 기존 뉴 쿠글 포트({busy_ports}) 안전 종료 중...")
+        for port in busy_ports:
+            core.stop_local_port(port)
+        deadline = time.monotonic() + 5.0
+        while time.monotonic() < deadline:
+            still_busy = []
+            for port in busy_ports:
+                with socket.socket() as probe:
+                    if probe.connect_ex(('127.0.0.1', port)) == 0:
+                        still_busy.append(port)
+            if not still_busy:
+                busy_ports = []
+                break
+            time.sleep(0.2)
+            busy_ports = still_busy
+
+    if busy_ports:
+        if args.port in busy_ports and core.probe_new_koogle_hub(args.port):
+            print(f"New KOOGLE Hub already running on port {args.port}. Opening browser...")
+            if not args.no_browser:
+                open_hub_page(args.port)
+            return
+        print(f"Port {busy_ports[0]} already in use by another program. Close it and retry.")
+        sys.exit(1)
     core.ensure_vault_key()
     st = _load_state()
     try:

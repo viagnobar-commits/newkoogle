@@ -764,7 +764,7 @@ HTML_M3 = f"""<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>
 
 <script>{core.COMMON_TIP_AND_HELP_JS}
 let STATE={{eval_indicators:[],schedules:[],beneficiaries:[],staff:[],audit_logs:[],retention_5_forms:[]}};
-function hdr(){{const t=localStorage.getItem('nk_auth_tok')||'';return t?{{'Content-Type':'application/json','X-NewKoogle-Token':t}}:{{'Content-Type':'application/json'}};}}
+function hdr(){{return {{'Content-Type':'application/json'}};}}
 function swTab(id,btn){{document.querySelectorAll('.tab-pane').forEach(p=>p.hidden=true);document.querySelectorAll('.tab').forEach(b=>b.classList.remove('active'));document.getElementById(id).hidden=false;btn.classList.add('active');}}
 async function loadState(){{
   const d=await apiJson('/api/m3/state',{{headers:hdr()}});
