@@ -189,7 +189,7 @@ def check():
 def content():
     try:
         d=read()
-        return "v40.1 · 안내 "+str(d.get("revision","기본")),d.get("pages",{})
+        return "v40.2 · 안내 "+str(d.get("revision","기본")),d.get("pages",{})
     except Exception:
         return "도움말 검증 실패 · 기본 안내",{}
 

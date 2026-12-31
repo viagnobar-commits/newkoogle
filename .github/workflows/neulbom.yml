@@ -1,0 +1,52 @@
+name: Neulbom 40.2 portable games
+on:
+  push:
+    branches: [neulbom-module7]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  export:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and check desktop runtimes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          python3 new_koogle_launcher.py --check
+          mkdir -p /tmp/godot
+          cd /tmp/godot
+          gh release download 4.8-stable -R godotengine/godot-builds -p 'Godot_v4.8-stable_linux.x86_64.zip' -p 'Godot_v4.8-stable_export_templates.tpz' -p SHA512-SUMS.txt
+          sha512sum --check --ignore-missing SHA512-SUMS.txt
+          unzip -q *.zip
+          chmod +x Godot_v4.8-stable_linux.x86_64
+          mkdir -p "$HOME/.local/share/godot/export_templates/4.8.stable"
+          unzip -joq *.tpz 'templates/linux_release.x86_64' 'templates/windows_release_x86_64.exe' 'templates/version.txt' -d "$HOME/.local/share/godot/export_templates/4.8.stable"
+          cd "$GITHUB_WORKSPACE"
+          python3 games7/build.py /tmp/godot/Godot_v4.8-stable_linux.x86_64 /tmp/godot/*.tpz
+          for f in LICENSE.txt COPYRIGHT.txt; do
+            curl --retry 3 -fsSL "https://raw.githubusercontent.com/godotengine/godot/4.8-stable/$f" -o "games7/GODOT-$f"
+          done
+          for system in Windows Linux; do
+            dir="Neulbom-40.2-$system"
+            mkdir "$dir"
+            git archive HEAD | tar -x -C "$dir"
+            ext=exe
+            if [ "$system" = Linux ]; then ext=x86_64; fi
+            cp games7/HapPack.$ext.* games7/GODOT-*.txt "$dir/games7/"
+            (cd "$dir" && python3 new_koogle_launcher.py --txt)
+            zip -qr "$dir.zip" "$dir"
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Neulbom-40.2-Windows
+          path: Neulbom-40.2-Windows.zip
+          compression-level: 0
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Neulbom-40.2-Linux
+          path: Neulbom-40.2-Linux.zip
+          compression-level: 0

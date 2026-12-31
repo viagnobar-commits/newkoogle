@@ -22,7 +22,7 @@ from urllib.parse import urlsplit
 
 import new_koogle_core as core
 
-M5_VERSION = "40.1"
+M5_VERSION = "40.2"
 DEFAULT_PORT = core.PORTS["m5"]
 BASELINE_PATH = core.BASE_DIR / "new_koogle_m5_baseline.json"
 QUARANTINE_DIR = core.BASE_DIR / "new_koogle_quarantine"

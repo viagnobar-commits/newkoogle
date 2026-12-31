@@ -34,6 +34,7 @@ FILES = [
     "new_koogle_m4_music.py",
     "new_koogle_m5_security.py",
     "new_koogle_m6_updater.py",
+    "new_koogle_m7_games.py",
     "new_koogle_launcher.py",
 ]
 PROCS: dict[str, subprocess.Popen] = {}

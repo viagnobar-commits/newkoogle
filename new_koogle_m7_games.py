@@ -20,6 +20,35 @@ def allowed(request):
             and request.headers.get("X-Neulbom") == "games")
 
 
+VERSION = "4.8"
+PACK = "4.3"
+def runtime(base):
+    folder = Path(base).resolve() / "games7"
+    name = "HapPack.exe" if os.name == "nt" else "HapPack.x86_64"
+    archive = folder / (name + ".zip")
+    if not archive.exists() and not archive.with_suffix(".sha256").exists():
+        return None
+    if not archive.exists() or not archive.with_suffix(".sha256").exists():
+        raise ValueError("실행 패키지 또는 검사 파일이 없습니다. 배포본을 다시 풀어 주세요.")
+    if hashlib.sha256(archive.read_bytes()).hexdigest() != archive.with_suffix(".sha256").read_text().strip():
+        raise ValueError("실행 패키지가 손상되었습니다. 배포본을 다시 받아 주세요.")
+    target = folder / "runtime"
+    target.mkdir(exist_ok=True)
+    with zipfile.ZipFile(archive) as z:
+        for item in (name, "HapPack.pck"):
+            dest = target / item
+            data = z.read(item)
+            if not dest.is_file() or dest.read_bytes() != data:
+                with tempfile.TemporaryDirectory(dir=target) as tmp:
+                    f = Path(tmp) / item
+                    f.write_bytes(data)
+                    f.replace(dest)
+    exe = target / name
+    if os.name != "nt":
+        exe.chmod(0o755)
+    return exe
+
+
 def start(base):
     global _child
     folder = Path(base) / "games7"
@@ -27,7 +56,13 @@ def start(base):
     with _lock:
         if _child is not None and _child.poll() is None:
             return "합팩이 이미 열려 있습니다."
-        if (folder / "HapPack.exe").is_file() and os.name == "nt":
+        try:
+            exe = runtime(base)
+        except (OSError, ValueError, KeyError, zipfile.BadZipFile) as exc:
+            return "모듈 7 점검 필요 · " + str(exc)
+        if exe:
+            cmd = [str(exe)]
+        elif (folder / "HapPack.exe").is_file() and os.name == "nt":
             cmd = [str(folder / "HapPack.exe")]
         else:
             package = folder / "HapPack_10in1_v4.3_SAM.zip"
@@ -45,11 +80,11 @@ def start(base):
                 engine = next((str(p) for p in sorted(folder.glob("Godot*exe"))
                                if "console" not in p.name.lower()), None)
             if not engine or not Path(engine).is_file():
-                return "Godot 4.8 실행 파일을 games7에 넣거나 NEULBOM_GODOT에 전체 경로를 지정하세요."
+                return "소스판입니다. 내장판 ZIP을 이용하거나 games7에 Godot 4.8 실행 파일을 넣으세요."
             cmd = [engine, "--path", str(project)]
             if not (project / ".godot" / "imported").is_dir():
                 subprocess.run(cmd + ["--headless", "--import"], check=True, timeout=120)
-        _child = subprocess.Popen(cmd, cwd=folder)
+        _child = subprocess.Popen(cmd, cwd=exe.parent if exe else folder)
         try:
             _child.wait(timeout=0.4)
             return "합팩이 바로 종료되었습니다. Godot 4.8에서 프로젝트를 확인하세요."

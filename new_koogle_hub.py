@@ -16,7 +16,7 @@ import new_koogle_core as core
 import new_koogle_updates as updates
 import new_koogle_launcher as launcher
 
-HUB_VERSION = "40.1"
+HUB_VERSION = "40.2"
 DEFAULT_PORT = core.PORTS["hub"]
 STATE_PATH = core.BASE_DIR / "new_koogle_hub_state.json"
 LOCK = threading.Lock()
@@ -294,7 +294,7 @@ MANUAL_HTML = """<!doctype html>
     <tr><td><b>모듈 5 · 철통 보안</b> (<code>new_koogle_m5_security.py</code>)</td><td>8895</td><td>YARA 패턴·샤논 엔트로피·헤더 위장 검사, URL 피싱/SSRF 차단, SHA-256 무결성 감시</td></tr>
     <tr><td><b>모듈 6 · 업데이트 &amp; 롤백</b> (<code>new_koogle_m6_updater.py</code>)</td><td>8896</td><td>공식 자료·수가·도움말 확인 및 업데이트 추적, .TXT 일괄 동기화, 원클릭 직전 백업 롤백</td></tr>
   </table>
-  <p>모듈 7 · 합팩은 PC에서 게임 시작을 누르세요. F2 도움말, F3 시범. 설치는 games7/README.md 참고.</p>
+  <p>모듈 7 · 내장판은 게임 시작을 누르면 자동 점검 후 별도 창에서 열립니다. F2 셈 호출, F3 시범. 소스판 설정은 games7/README.md 참고.</p>
   <p><small>※ 모듈 2는 스마트 TV(On-Demand, 로컬 127.0.0.1:8892 전용)로 동작하며, 허브 전체 실행 시에는 트래픽 절약을 위해 자동 시작하지 않고 탭을 누를 때 실행됩니다.</small></p>
 
   <h2>2. 실행 방법 (PC 단독 &amp; 안드로이드 모바일 Wi-Fi)</h2>
@@ -417,6 +417,7 @@ class HubHandler(BaseHTTPRequestHandler):
         if p == "/":
             page = core.inject_help_and_tip(HTML_HUB, "늘 봄 중앙 허브", [
                 "로컬 PC(127.0.0.1) 및 같은 Wi-Fi(--lan)에서 바로 실행하는 늘 봄 통합 허브입니다.",
+                "모듈 7은 PC에서 게임 시작을 누르세요. 내장판은 최초 실행 시 자동으로 준비됩니다. F2 셈 호출, F3 시범.",
                 "▶ 전체 실행을 한 번 누르면 이후 허브를 켤 때 등록된 모듈(1·3·4·5·6)을 자동으로 함께 실행합니다.",
                 "각 모듈의 [열기] 버튼이나 상단 탭을 누르면 새 창을 띄우지 않고 현재 허브 창 안에서 바로 전환됩니다.",
                 "📖 사용설명서 버튼을 누르면 전 모듈 매뉴얼을 새 탭에서 열고 화면 편집·저장·A4 인쇄할 수 있습니다.",

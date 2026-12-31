@@ -1,8 +1,8 @@
-# 늘 봄 · 모듈 7 추가판
+# 늘 봄 v40.2 · 모듈 7 레트로 합팩
 
-기존 NEW KOOGLE v40.1 기반의 소스 시험판입니다. 아래 정식 릴리스와 홈페이지는 기존 버전입니다. 이 브랜치의 ZIP을 받아 아래 실행 방법 1~3을 따라 주세요.
+[내장판 빌드 목록](https://github.com/viagnobar-commits/newkoogle/actions/workflows/neulbom.yml)에서 성공한 작업의 Artifacts 중 Windows 또는 Linux용 파일을 선택하고 안쪽 ZIP까지 새 폴더에 풉니다. Python 허브를 아래 실행 방법 1~3에 따라 열고 모듈 7에서 **게임 시작**을 누르세요. F2는 셈 호출, F3은 시범입니다.
 
-**모듈 7 · 레트로 합팩 10종**은 [Godot 설정 안내](games7/README.md)에 따라 준비한 뒤 PC 허브에서 **게임 시작**을 누릅니다. 합팩 v4.3과 셈 도우미가 들어 있습니다. 게임은 별도 창에서 실행됩니다. F2는 도움말, F3은 시범입니다.
+내장판은 Godot 4.8 실행 엔진을 포함합니다. GitHub의 Code → Download ZIP은 [개발 소스판](games7/README.md)입니다. 아래 기존 정식 배포 링크는 v40.1용입니다.
 
 ## 기존 v40.1 안내
 
