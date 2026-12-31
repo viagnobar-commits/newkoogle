@@ -4,8 +4,8 @@ from getpass import getpass
 import argparse,base64,json
 from cryptography.hazmat.primitives import serialization as ser
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
-import new_koogle_updates as updates
-import new_koogle_help as guide
+import neulbom_updates as updates
+import neulbom_help as guide
 
 def main():
     parser=argparse.ArgumentParser()

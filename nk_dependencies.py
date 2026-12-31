@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Windows dependency preflight for New KOOGLE v39.5. Does not modify original app source/data."""
+"""Windows dependency preflight for Neulbom v39.5. Does not modify original app source/data."""
 from __future__ import annotations
 
 import argparse
@@ -18,9 +18,9 @@ PROBE_TIMEOUT = 4
 INSTALL_TIMEOUT = 900
 PORTS = range(8890, 8897)
 APP_FILES = (
-    "new_koogle_core.py", "new_koogle_launcher.py", "new_koogle_hub.py",
-    "new_koogle_m1_portal.py", "new_koogle_m2_tv.py", "new_koogle_m3_care.py",
-    "new_koogle_m4_music.py", "new_koogle_m5_security.py", "new_koogle_m6_updater.py",
+    "neulbom_core.py", "neulbom_launcher.py", "neulbom_hub.py",
+    "neulbom_m1_portal.py", "neulbom_m2_tv.py", "neulbom_m3_care.py",
+    "neulbom_m4_music.py", "neulbom_m5_security.py", "neulbom_m6_updater.py", "neulbom_m7_games.py",
 )
 
 
@@ -287,16 +287,16 @@ def launch_hub(no_browser=False):
     if ports:
         print(f"[STOP] Ports already in use: {ports}. Close the existing session; nothing was terminated.", flush=True)
         return 1
-    print("[START] Local New KOOGLE hub http://127.0.0.1:8890/ (no LAN switch).", flush=True)
+    print("[START] Local Neulbom hub http://127.0.0.1:8890/ (no LAN switch).", flush=True)
     os.environ.pop("NK_LAN_MODE",None)
     flags=["--no-browser"] if no_browser else []
-    return subprocess.call([sys.executable, str(BASE / "new_koogle_hub.py"), *flags],cwd=str(BASE))
+    return subprocess.call([sys.executable, str(BASE / "neulbom_hub.py"), *flags],cwd=str(BASE))
 
 
 def continue_core(args):
     if args.install_only:
         return 1
-    if input("Start other KOOGLE modules without Smart TV? [y/N] ").strip().lower() not in ("y","yes"):
+    if input("Start other NEULBOM modules without Smart TV? [y/N] ").strip().lower() not in ("y","yes"):
         return 1
     print("[CORE ONLY] TV prerequisites not guaranteed.",flush=True)
     return launch_hub(args.no_browser)

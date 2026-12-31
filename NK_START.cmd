@@ -1,17 +1,17 @@
 @echo off
 setlocal DisableDelayedExpansion
 cd /d "%~dp0" || goto extract
-if not exist "new_koogle_hub.py" goto extract
+if not exist "neulbom_hub.py" goto extract
 if not exist "nk_windows_quickstart.py" goto extract
-title NEW KOOGLE - Safe Start R1
+title NEULBOM - Safe Start R1
 set "PYTHONHOME="
 set "PYTHONPATH="
 set "PYTHONUTF8=1"
 set "NK_LAN_MODE="
-set "NK_START_LOG=%~dp0NEW_KOOGLE_START_LOG.txt"
-> "%NK_START_LOG%" echo NEW KOOGLE Safe Start R1 - Windows - %DATE% %TIME%
+set "NK_START_LOG=%~dp0NEULBOM_START_LOG.txt"
+> "%NK_START_LOG%" echo NEULBOM Safe Start R1 - Windows - %DATE% %TIME%
 if errorlevel 1 goto writable
-echo [START] NEW KOOGLE Safe Start R1
+echo [START] NEULBOM Safe Start R1
 echo [LOG] "%NK_START_LOG%"
 set "PYEXE="
 set "FORCE="

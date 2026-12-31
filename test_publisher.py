@@ -2,7 +2,7 @@ import unittest,tempfile,json,base64
 from pathlib import Path
 from unittest.mock import patch
 import publisher as p
-import new_koogle_core as core
+import neulbom_core as core
 from test_rates import sample
 
 class PublisherTests(unittest.TestCase):

@@ -5,8 +5,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
-import new_koogle_rates as r
-import new_koogle_m3_care as m
+import neulbom_rates as r
+import neulbom_m3_care as m
 from sign_rates import sign
 
 def sample(day="2028-01-01",unit=12345):
@@ -17,7 +17,7 @@ def sample(day="2028-01-01",unit=12345):
 
 class RateTests(unittest.TestCase):
     def setUp(self):
-        trust=patch("new_koogle_core.TRUST_FILE",Path(__file__).with_name("unused-test-pins.json"))
+        trust=patch("neulbom_core.TRUST_FILE",Path(__file__).with_name("unused-test-pins.json"))
         trust.start()
         self.addCleanup(trust.stop)
         tmp=tempfile.TemporaryDirectory()
@@ -79,7 +79,7 @@ class RateTests(unittest.TestCase):
         self.assertEqual(r.current()["revision"],1)
     def test_offline(self):
         r.install(self.env)
-        with patch.object(r,"download",side_effect=OSError()),patch("new_koogle_m5_security.verify_modules_integrity",return_value={"mismatches":[],"status":"verified"}):
+        with patch.object(r,"download",side_effect=OSError()),patch("neulbom_m5_security.verify_modules_integrity",return_value={"mismatches":[],"status":"verified"}):
             self.assertIn("실패",r.refresh()["message"])
             self.assertEqual(self.calc()["unit_fee"],12345)
     def test_periodic(self):
@@ -87,7 +87,7 @@ class RateTests(unittest.TestCase):
             if url.endswith("publisher.pub"):return self.env["key"].encode()
             if url==r.FEED:return r.canonical(self.env)
             return (r.TITLE+" 보건복지부고시 제2028-1호").encode()
-        with patch.object(r,"download",side_effect=fake) as dl,patch("new_koogle_m5_security.verify_modules_integrity",return_value={"mismatches":[],"status":"verified"}) as audit:
+        with patch.object(r,"download",side_effect=fake) as dl,patch("neulbom_m5_security.verify_modules_integrity",return_value={"mismatches":[],"status":"verified"}) as audit:
             self.assertEqual(r.refresh()["revision"],1)
             r.refresh()
             self.assertEqual(dl.call_count,3)
@@ -99,7 +99,7 @@ class RateTests(unittest.TestCase):
             self.assertEqual(audit.call_count,2)
 
     def test_reject_unregistered(self):
-        with patch.object(r,"download",side_effect=[r.canonical(self.env),b"untrusted",OSError()]),patch("new_koogle_m5_security.verify_modules_integrity",return_value={"mismatches":[],"status":"verified"}):
+        with patch.object(r,"download",side_effect=[r.canonical(self.env),b"untrusted",OSError()]),patch("neulbom_m5_security.verify_modules_integrity",return_value={"mismatches":[],"status":"verified"}):
             self.assertIn("실패",r.refresh()["message"])
             self.assertIsNone(r.current())
     def test_staff(self):

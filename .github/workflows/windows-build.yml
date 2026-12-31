@@ -1,9 +1,9 @@
-name: NEW KOOGLE Windows Build
+name: NEULBOM Windows Build
 
 on:
   push:
-    branches: [main]
-    paths: [RELEASE_VERSION]
+    branches: [main, neulbom-module7, neulbom-v40.2]
+    paths: [RELEASE_VERSION, neulbom_hub.py]
   workflow_dispatch:
     inputs:
       publish:
@@ -35,20 +35,20 @@ jobs:
         run: python -m unittest discover -v
 
       - name: Check source
-        run: python new_koogle_launcher.py --check
+        run: python neulbom_launcher.py --check
 
       - name: Build Windows executables
         shell: pwsh
         run: |
           $modules = @(
-            "new_koogle_hub",
-            "new_koogle_m1_portal",
-            "new_koogle_m2_tv",
-            "new_koogle_m3_care",
-            "new_koogle_m4_music",
-            "new_koogle_m5_security",
-            "new_koogle_m6_updater",
-            "new_koogle_launcher"
+            "neulbom_hub",
+            "neulbom_m1_portal",
+            "neulbom_m2_tv",
+            "neulbom_m3_care",
+            "neulbom_m4_music",
+            "neulbom_m5_security",
+            "neulbom_m6_updater",
+            "neulbom_launcher"
           )
           foreach ($module in $modules) {
             python -m PyInstaller --add-data "publisher_keys.json:." --paths tv_m2 --noconfirm --onefile --name $module "$module.py"
@@ -56,12 +56,12 @@ jobs:
           }
 
       - name: Build developer console separately
-        run: python -m PyInstaller --noconfirm --onefile --windowed --distpath admin-dist --name NEW_KOOGLE_Publisher publisher.py
+        run: python -m PyInstaller --noconfirm --onefile --windowed --distpath admin-dist --name NEULBOM_Publisher publisher.py
 
       - uses: actions/upload-artifact@v6
         with:
-          name: NEW-KOOGLE-Publisher-developer
-          path: admin-dist/NEW_KOOGLE_Publisher.exe
+          name: NEULBOM-Publisher-developer
+          path: admin-dist/NEULBOM_Publisher.exe
           if-no-files-found: error
 
       - name: Verify keys and package client files
@@ -71,20 +71,20 @@ jobs:
         shell: pwsh
         run: |
           $version = (Get-Content RELEASE_VERSION -Raw).Trim()
-          Expand-Archive -LiteralPath "release/NEW_KOOGLE_Windows_v$version.zip" -DestinationPath "client check"
-          & ".\client check\new_koogle_launcher.exe" --check
+          Expand-Archive -LiteralPath "release/NEULBOM_Windows_v$version.zip" -DestinationPath "client check"
+          & ".\client check\neulbom_launcher.exe" --check
           if ($LASTEXITCODE -ne 0) { exit 1 }
-          python "release/NEW_KOOGLE_v${version}_All_Source.py" --extract-only
+          python "release/NEULBOM_v${version}_All_Source.py" --extract-only
           if ($LASTEXITCODE -ne 0) { exit 1 }
           Copy-Item RELEASE_VERSION,RELEASE_NOTES.md release/
 
       - uses: actions/upload-artifact@v6
         with:
-          name: NEW-KOOGLE-Windows
+          name: NEULBOM-Windows
           path: |
-            release/NEW_KOOGLE_*.zip
-            release/NEW_KOOGLE_*.py
-            release/NEW_KOOGLE_*.txt
+            release/NEULBOM_*.zip
+            release/NEULBOM_*.py
+            release/NEULBOM_*.txt
             release/SHA256SUMS.txt
             release/RELEASE_VERSION
             release/RELEASE_NOTES.md
@@ -96,7 +96,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 12
     concurrency:
-      group: newkoogle-official-release
+      group: neulbom-official-release
       cancel-in-progress: false
     permissions:
       contents: write
@@ -104,7 +104,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@v7
         with:
-          name: NEW-KOOGLE-Windows
+          name: NEULBOM-Windows
           path: release
       - name: Check and publish versioned release
         working-directory: release
@@ -117,7 +117,7 @@ jobs:
           version=$(tr -d '\r\n' < RELEASE_VERSION)
           [[ "$version" =~ ^[0-9]{1,3}\.[0-9]{1,3}(\.[0-9]{1,3})?$ ]]
           tag="v$version"
-          files=("NEW_KOOGLE_Windows_$tag.zip" "NEW_KOOGLE_${tag}_All_Source.py" "NEW_KOOGLE_${tag}_All_Source.txt")
+          files=("NEULBOM_Windows_$tag.zip" "NEULBOM_${tag}_All_Source.py" "NEULBOM_${tag}_All_Source.txt")
           sha256sum "${files[@]}" | sort > expected
           sort SHA256SUMS.txt | diff - expected
           cmp "${files[1]}" "${files[2]}"
@@ -136,7 +136,7 @@ jobs:
               if re.fullmatch(r'v[0-9]+\.[0-9]+(?:\.[0-9]+)?',old) and key(old)>=key(sys.argv[1]):
                   sys.exit("Version must increase")
           PY
-          gh release create "$tag" "${files[@]}" SHA256SUMS.txt --target "$GITHUB_SHA" --title "NEW KOOGLE $tag" --notes-file RELEASE_NOTES.md --latest
+          gh release create "$tag" "${files[@]}" SHA256SUMS.txt --target "$GITHUB_SHA" --title "NEULBOM $tag" --notes-file RELEASE_NOTES.md --latest
           gh release view "$tag" --json isDraft,isPrerelease,assets,url > published.json
           python3 - "${files[@]}" SHA256SUMS.txt <<'PY'
           import json,sys,pathlib

@@ -2,13 +2,13 @@
 import argparse
 import hashlib
 from pathlib import Path
-import new_koogle_updates as updates
-from new_koogle_updates import active, require
+import neulbom_updates as updates
+from neulbom_updates import active, require
 
 def export(version,directory):
     rel=active()["release"]
     require(version==rel["version"],"승인 버전과 불일치")
-    name="NEW_KOOGLE_v"+version+"_All_Source.py"
+    name="NEULBOM_v"+version+"_All_Source.py"
     raw=(updates.ROOT/"staged"/(name+".txt")).read_bytes()
     require(hashlib.sha256(raw).hexdigest()==rel["sha256"],"파일 손상")
     compile(raw,name,"exec")

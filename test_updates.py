@@ -2,12 +2,12 @@ import base64,copy,datetime,hashlib,tempfile,unittest
 from pathlib import Path
 from unittest.mock import patch
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
-import new_koogle_updates as u
+import neulbom_updates as u
 from export_update import export
 
 class UpdateTests(unittest.TestCase):
     def setUp(self):
-        trust=patch("new_koogle_core.TRUST_FILE",Path(__file__).with_name("unused-test-pins.json"))
+        trust=patch("neulbom_core.TRUST_FILE",Path(__file__).with_name("unused-test-pins.json"))
         trust.start()
         self.addCleanup(trust.stop)
         tmp=tempfile.TemporaryDirectory()
@@ -27,7 +27,7 @@ class UpdateTests(unittest.TestCase):
         self.assertEqual(u.setting("m1"),6)
         self.assertEqual(u.setting("m2")[0]["name"],"TEST")
         self.assertEqual(u.setting("m4"),["lyria-3.5"])
-        from new_koogle_m5_security import check_url_safety
+        from neulbom_m5_security import check_url_safety
         self.assertFalse(check_url_safety("https://a.test.invalid")["safe"])
     def test_key_absent(self):
         (u.ROOT/"publisher.pub").unlink()

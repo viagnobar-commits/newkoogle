@@ -37,7 +37,7 @@ from core.transcoder import FFmpegTranscoder
 from web.remote_page import render_remote_html
 from web.subscribe_page import render_subscribe_html
 from web.tv_page import render_tv_html
-from new_koogle_help import render as render_help
+from neulbom_help import render as render_help
 
 
 class TVServerContext:

@@ -7,7 +7,7 @@ import os
 from pathlib import Path
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from cryptography.hazmat.primitives import serialization as ser
-import new_koogle_rates as rates
+import neulbom_rates as rates
 
 def sign(data, private):
     rates.validate(data)

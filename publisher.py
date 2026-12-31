@@ -1,14 +1,14 @@
-"""New KOOGLE developer console. Only public data goes to GitHub."""
+"""Neulbom developer console. Only public data goes to GitHub."""
 import base64, datetime, json, os, re, subprocess, uuid
 from pathlib import Path
 from cryptography.hazmat.primitives import serialization as ser
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
-import new_koogle_updates as settings
-import new_koogle_rates as rates
-import new_koogle_help as helpdata
-from new_koogle_rates import canonical, require, verify_rate_signature
+import neulbom_updates as settings
+import neulbom_rates as rates
+import neulbom_help as helpdata
+from neulbom_rates import canonical, require, verify_rate_signature
 
-HOME=Path(os.getenv("LOCALAPPDATA") or Path.home())/"NewKoogleKeys"
+HOME=Path(os.getenv("LOCALAPPDATA") or Path.home())/"NeulbomKeys"
 REPO="viagnobar-commits/newkoogle"
 CHANNEL={"설정":("settings","updates/catalog.json",settings),
          "도움말":("settings","updates/help.json",helpdata),
@@ -113,7 +113,7 @@ def commit(head,files):
     additions=[dict(path=p,contents=base64.b64encode(v.encode()).decode()) for p,v in files.items()]
     query="mutation($i:CreateCommitOnBranchInput!){createCommitOnBranch(input:$i){commit{oid}}}"
     inp=dict(branch=dict(repositoryNameWithOwner=REPO,branchName="main"),expectedHeadOid=head,
-             message=dict(headline="NEW KOOGLE: "+", ".join(files)),fileChanges=dict(additions=additions))
+             message=dict(headline="NEULBOM: "+", ".join(files)),fileChanges=dict(additions=additions))
     sha=api("graphql",dict(query=query,variables={"i":inp}))["data"]["createCommitOnBranch"]["commit"]["oid"]
     require(all(read(sha,p)==v for p,v in files.items()),"커밋 후 검증 실패")
     return sha
@@ -122,11 +122,11 @@ def main():
     import tkinter as tk
     from tkinter import ttk, filedialog as fd, simpledialog as sd, messagebox as mb
     root=tk.Tk()
-    root.title("뉴 쿠글 40.1  |  개발자 발행 관리")
+    root.title("늘봄 40.1  |  개발자 발행 관리")
     HOME.mkdir(mode=0o700,parents=True,exist_ok=True)
     log=HOME/"publisher.log"
     label=tk.StringVar(value="설정")
-    ttk.Label(root,text="NEW KOOGLE    /    개발자 전용",font=("",16,"bold")).pack(pady=14)
+    ttk.Label(root,text="NEULBOM    /    개발자 전용",font=("",16,"bold")).pack(pady=14)
     ttk.Label(root,text=REPO+"  ·  main  ·  공개 저장소").pack()
     ttk.Combobox(root,values=list(CHANNEL),textvariable=label,state="readonly").pack(pady=10)
     ttk.Label(root,text="설정과 도움말은 키를 공유합니다. 수가는 별도 키입니다.").pack()

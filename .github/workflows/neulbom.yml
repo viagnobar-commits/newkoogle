@@ -1,7 +1,7 @@
 name: Neulbom 40.2 portable games
 on:
   push:
-    branches: [neulbom-module7]
+    branches: [neulbom-module7, neulbom-v40.2]
   workflow_dispatch:
 permissions:
   contents: read
@@ -16,7 +16,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -eu
-          python3 new_koogle_launcher.py --check
+          python3 neulbom_launcher.py --check
           mkdir -p /tmp/godot
           cd /tmp/godot
           gh release download 4.8-stable -R godotengine/godot-builds -p 'Godot_v4.8-stable_linux.x86_64.zip' -p 'Godot_v4.8-stable_export_templates.tpz' -p SHA512-SUMS.txt
@@ -37,7 +37,7 @@ jobs:
             ext=exe
             if [ "$system" = Linux ]; then ext=x86_64; fi
             cp games7/HapPack.$ext.* games7/GODOT-*.txt "$dir/games7/"
-            (cd "$dir" && python3 new_koogle_launcher.py --txt)
+            (cd "$dir" && python3 neulbom_launcher.py --txt)
             zip -qr "$dir.zip" "$dir"
           done
       - uses: actions/upload-artifact@v4

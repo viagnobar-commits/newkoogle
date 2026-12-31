@@ -1,7 +1,7 @@
 """Build only reviewed, explicitly listed client assets from the checked-out commit."""
 import base64, hashlib, json, re, sys, zipfile
 from pathlib import Path
-from new_koogle_updates import CLIENT_VERSION
+from neulbom_updates import CLIENT_VERSION
 
 version=Path("RELEASE_VERSION").read_text().strip()
 if not re.fullmatch(r"[0-9]{1,3}[.][0-9]{1,3}(?:[.][0-9]{1,3})?",version) or version!=CLIENT_VERSION:
@@ -23,16 +23,17 @@ NK_CHECK.cmd
 NK_CORE.cmd
 NK_EMBEDDED.cmd
 NK_START.cmd
-START_KOOGLE.py
-new_koogle_core.py
-new_koogle_hub.py
-new_koogle_launcher.py
-new_koogle_m1_portal.py
-new_koogle_m2_tv.py
-new_koogle_m3_care.py
-new_koogle_m4_music.py
-new_koogle_m5_security.py
-new_koogle_m6_updater.py
+START_NEULBOM.py
+neulbom_core.py
+neulbom_hub.py
+neulbom_launcher.py
+neulbom_m1_portal.py
+neulbom_m2_tv.py
+neulbom_m3_care.py
+neulbom_m4_music.py
+neulbom_m5_security.py
+neulbom_m6_updater.py
+neulbom_m7_games.py
 nk_dependencies.py
 nk_windows_quickstart.py
 tv_m2/config.json
@@ -55,12 +56,12 @@ tv_m2/web/__init__.py
 tv_m2/web/remote_page.py
 tv_m2/web/subscribe_page.py
 tv_m2/web/tv_page.py
-new_koogle_help.py
+neulbom_help.py
 updates/help.json
-new_koogle_updates.py
+neulbom_updates.py
 export_update.py
 updates/catalog.json
-new_koogle_rates.py
+neulbom_rates.py
 rates/catalog.json
 requirements.txt
 publisher_keys.json
@@ -70,7 +71,7 @@ for name in manifest:
     b=Path(name).read_bytes().replace(b"\r\n",b"\n")
     files[name]=b.replace(b"\n",b"\r\n") if name.endswith(".cmd") else b
 src="""# -*- coding: utf-8 -*-
-# NEW KOOGLE v@@VER@@ | Windows x64 | 중앙 허브 및 모듈 1~6
+# NEULBOM v@@VER@@ | Windows x64 | 중앙 허브 및 모듈 1~7
 # 이 파일의 TXT와 PY는 동일합니다. Python 3.10 이상에서 PY 파일을 실행하세요.
 # --extract-only 옵션은 원본 소스와 설정을 새 폴더에 풀기만 합니다.
 # 기본 실행은 최초에만 폴더를 만들고 이후에는 같은 폴더의 설정과 데이터를 사용합니다.
@@ -87,14 +88,17 @@ for k,b in files.items():
  v=b.decode().replace('\r\n','\n')
  assert "'''" not in v
  src+=f"\n# ===== {k} =====\nFILES[{k!r}] = r'''\n{v}\n'''[1:-1]"+(".replace('\\n','\\r\\n')" if k.endswith('.cmd') else "")+"\n"
+src+="\nimport base64\nGAME = "+repr(base64.b64encode(Path("games7/HapPack_10in1_v4.3_SAM.zip").read_bytes()).decode())+"\n"
 src+='''
 def main():
-    parser = argparse.ArgumentParser(description="NEW KOOGLE v@@VER@@")
+    parser = argparse.ArgumentParser(description="NEULBOM v@@VER@@")
     parser.add_argument("--extract-only", action="store_true")
     args = parser.parse_args()
-    dest = Path(__file__).resolve().parent / "NEW_KOOGLE_v@@FOLDER@@_Source"
+    dest = Path(__file__).resolve().parent / "NEULBOM_v@@FOLDER@@_Source"
     if not dest.exists():
         dest.mkdir()
+        (dest / "games7").mkdir()
+        (dest / "games7" / "HapPack_10in1_v4.3_SAM.zip").write_bytes(base64.b64decode(GAME))
         for name, data in FILES.items():
             path = dest / name
             path.parent.mkdir(parents=True, exist_ok=True)
@@ -120,14 +124,14 @@ assert files=={k:v.encode() for k,v in ns['FILES'].items()}
 out=Path("release")
 out.mkdir(exist_ok=True)
 for ext in ("py","txt"):
-    (out/f"NEW_KOOGLE_v{version}_All_Source.{ext}").write_bytes(src.encode())
+    (out/f"NEULBOM_v{version}_All_Source.{ext}").write_bytes(src.encode())
 if sys.argv[1:]==["--source-only"]:
     sys.exit(0)
 modules=["hub","launcher","m1_portal","m2_tv","m3_care","m4_music","m5_security","m6_updater"]
-package=out/f"NEW_KOOGLE_Windows_v{version}.zip"
+package=out/f"NEULBOM_Windows_v{version}.zip"
 with zipfile.ZipFile(package,"w",zipfile.ZIP_DEFLATED) as z:
     for module in modules:
-        exe=Path("dist")/("new_koogle_"+module+".exe")
+        exe=Path("dist")/("neulbom_"+module+".exe")
         if not exe.is_file() or exe.stat().st_size<100000:
             raise ValueError(exe)
         with exe.open("rb") as f:
@@ -135,14 +139,20 @@ with zipfile.ZipFile(package,"w",zipfile.ZIP_DEFLATED) as z:
                 raise ValueError(exe)
         z.write(exe,exe.name)
     for name in manifest:
-        if name.startswith(("tv_m2/","new_koogle_","nk_")) or name=="publisher_keys.json":
+        if name.startswith(("tv_m2/","neulbom_","nk_")) or name=="publisher_keys.json":
             z.writestr(name,files[name])
+    for name in ["games7/HapPack_10in1_v4.3_SAM.zip","games7/README.md"]:
+        z.write(name)
+    for path in Path("games7").glob("HapPack.exe.*"):
+        z.write(path)
+    for path in Path("games7").glob("GODOT-*.txt"):
+        z.write(path)
     for name in ["README.md","RELEASE_NOTES.md"]:
         z.write(name)
 with zipfile.ZipFile(package) as z:
     if z.testzip() is not None:
         raise ValueError("Damaged ZIP")
-assets=sorted(out.glob("NEW_KOOGLE_*"))
+assets=sorted(out.glob("NEULBOM_*"))
 if len(assets)!=3:
     raise ValueError("Unexpected assets")
 (out/"SHA256SUMS.txt").write_bytes("".join(hashlib.sha256(p.read_bytes()).hexdigest()+"  "+p.name+"\n" for p in assets).encode())

@@ -5,14 +5,14 @@ import tempfile
 import unittest
 from unittest.mock import patch
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
-import new_koogle_updates as u
-import new_koogle_help as guide
-import new_koogle_hub as hub
-import new_koogle_m1_portal as portal
-import new_koogle_m3_care as care
-import new_koogle_m4_music as music
-import new_koogle_m5_security as security
-import new_koogle_m6_updater as updater
+import neulbom_updates as u
+import neulbom_help as guide
+import neulbom_hub as hub
+import neulbom_m1_portal as portal
+import neulbom_m3_care as care
+import neulbom_m4_music as music
+import neulbom_m5_security as security
+import neulbom_m6_updater as updater
 from tv_m2.web.tv_page import render_tv_html
 from tv_m2.web.remote_page import render_remote_html
 from tv_m2.web.subscribe_page import render_subscribe_html
@@ -37,7 +37,7 @@ class Controls(HTMLParser):
 
 class HelpTests(unittest.TestCase):
     def setUp(self):
-        trust=patch("new_koogle_core.TRUST_FILE",Path(__file__).with_name("unused-test-pins.json"))
+        trust=patch("neulbom_core.TRUST_FILE",Path(__file__).with_name("unused-test-pins.json"))
         trust.start()
         self.addCleanup(trust.stop)
         tmp=tempfile.TemporaryDirectory()

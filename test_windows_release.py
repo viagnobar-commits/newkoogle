@@ -1,11 +1,11 @@
 import json, unittest
 from unittest.mock import patch
-import new_koogle_updates as u
+import neulbom_updates as u
 
 class WindowsRelease(unittest.TestCase):
     def check(self,tag,missing=False,**kwargs):
         obj=dict(tag_name=tag,draft=False,prerelease=False,assets=[
-          dict(name=n,state="uploaded",size=123) for n in ("NEW_KOOGLE_Windows_"+tag+".zip","SHA256SUMS.txt")])
+          dict(name=n,state="uploaded",size=123) for n in ("NEULBOM_Windows_"+tag+".zip","SHA256SUMS.txt")])
         if missing: obj["assets"].pop()
         obj.update(kwargs)
         with patch.object(u,"download",return_value=json.dumps(obj).encode()) as get:

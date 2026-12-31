@@ -40,7 +40,7 @@ def existing_hub() -> bool:
             conn.request("GET", "/")
             resp = conn.getresponse()
             page = resp.read(128 * 1024).decode("utf-8", errors="replace")
-            return resp.status == 200 and "<title>뉴 쿠글 중앙 허브</title>" in page
+            return resp.status == 200 and "<title>늘봄 중앙 허브</title>" in page
         finally:
             conn.close()
     except (OSError, http.client.HTTPException):
@@ -73,7 +73,7 @@ def main() -> int:
         return 0
     if ports:
         if 8890 in ports and existing_hub():
-            print("[EXISTING HUB] Open the already-running New KOOGLE:", URL)
+            print("[EXISTING HUB] Open the already-running Neulbom:", URL)
             if not args.no_browser:
                 webbrowser.open(URL, new=2)
             return 0
@@ -82,16 +82,16 @@ def main() -> int:
         return 1
     os.environ.pop("NK_LAN_MODE", None)
     deps.refresh_path()
-    print("[START] New KOOGLE local portal:", URL)
+    print("[START] Neulbom local portal:", URL)
     print("[START] Media installation is separate; leave this window open.")
     # Execute the existing hub in this interpreter, preserving normal cleanup
     # and recording uncaught startup exceptions.
-    sys.argv = [str(BASE / "new_koogle_hub.py")] + (["--no-browser"] if args.no_browser else [])
-    runpy.run_path(str(BASE / "new_koogle_hub.py"), run_name="__main__")
+    sys.argv = [str(BASE / "neulbom_hub.py")] + (["--no-browser"] if args.no_browser else [])
+    runpy.run_path(str(BASE / "neulbom_hub.py"), run_name="__main__")
     return 0
 
 def run() -> int:
-    log_path = Path(os.environ.get("NK_START_LOG", str(BASE / "NEW_KOOGLE_START_LOG.txt")))
+    log_path = Path(os.environ.get("NK_START_LOG", str(BASE / "NEULBOM_START_LOG.txt")))
     try:
         with log_path.open("a", encoding="utf-8", errors="replace") as log:
             with contextlib.redirect_stdout(Tee(sys.stdout, log)), contextlib.redirect_stderr(Tee(sys.stderr, log)):

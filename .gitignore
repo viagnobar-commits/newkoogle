@@ -10,15 +10,15 @@ __pycache__/
 runtime/
 dist/
 build/
-new_koogle_backups/
-new_koogle_staging/
-new_koogle_*.json
+neulbom_backups/
+neulbom_staging/
+neulbom_*.json
 *START_LOG.txt
 tv_m2/player_state.json
 tv_m2/media/
 tv_m2/epg.xml
 tv_m2/.transcode_cache/
-NEW_KOOGLE_v39_6_R3_Source/
+NEULBOM_v39_6_R3_Source/
 .nk_rates/
 *.pem
 *.p12
@@ -26,6 +26,6 @@ NEW_KOOGLE_v39_6_R3_Source/
 .nk_updates/
 
 *.pem
-NewKoogleKeys/
+NeulbomKeys/
 publisher.log
 admin-dist/
