@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""뉴 쿠글 (New KOOGLE) · 모듈 2 · 스마트 TV (new_koogle_m2_tv.py, 포트 8892)"""
+"""늘 봄 · 모듈 2 · 스마트 TV (new_koogle_m2_tv.py, 포트 8892)"""
 
 import argparse
 import sys
@@ -12,7 +12,7 @@ TV_DIR = core.BASE_DIR / "tv_m2"
 
 
 def main() -> None:
-    ap = argparse.ArgumentParser(description="뉴 쿠글 모듈 2 · 스마트 TV")
+    ap = argparse.ArgumentParser(description="늘 봄 모듈 2 · 스마트 TV")
     ap.add_argument("--port", type=int, default=DEFAULT_PORT)
     ap.add_argument("--lan", action="store_true")
     args, _ = ap.parse_known_args()
@@ -27,7 +27,7 @@ def main() -> None:
     import server as tv_server
 
     srv, ctx = tv_server.create_server(tv_str, port=args.port)
-    print(f"New KOOGLE M2 Smart TV v{M2_VERSION} listening on 127.0.0.1:{args.port}")
+    print(f"늘 봄 M2 Smart TV v{M2_VERSION} listening on 127.0.0.1:{args.port}")
     try:
         srv.serve_forever()
     except KeyboardInterrupt:

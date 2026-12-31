@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-뉴 쿠글 (New KOOGLE) · 모듈 4 · AI 음악 & 차와 음악 스튜디오 (new_koogle_m4_music.py, 포트 8894)
+늘 봄 · 모듈 4 · AI 음악 & 차와 음악 스튜디오 (new_koogle_m4_music.py, 포트 8894)
 ================================================================================
 - 12종 한국 가요 장르 프로필(발라드·K-Pop·트로트·세미트로트·한국록·K-힙합·K-R&B·인디포크·시티팝·7080·국악크로스오버·로파이카페)
 - 장르별 자동 작사 + 음계/코드진행/리듬/포먼트 보컬이 실제 반영되는 0원 무료 로컬 WAV/MIDI 작곡
@@ -715,7 +715,7 @@ _DEFAULT_ONLINE_TRACKS_JSON = json.dumps(DEFAULT_ONLINE_TRACKS, ensure_ascii=Fal
 _YT_PRESETS_JSON = json.dumps(DEFAULT_YT_PRESETS, ensure_ascii=False)
 _GENRE_OPTIONS_HTML = "".join(f'<option value="{g}">{g}</option>' for g in K_GENRES.keys())
 
-HTML_M4 = f"""<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>뉴 쿠글 · 모듈 4 AI 음악 & 차와 음악</title>
+HTML_M4 = f"""<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>늘 봄 · 모듈 4 AI 음악 & 차와 음악</title>
 <style>{core.COMMON_CSS}
 .tabs{{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}}
 .tab{{background:#162238;color:#cbd5e1;border:1px solid #2c3e5e;border-radius:10px;padding:8px 14px;cursor:pointer;font-size:13px;font-weight:600}}
@@ -745,7 +745,7 @@ HTML_M4 = f"""<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>
 .chip-btn{{background:#162442;color:#dbeafe;border:1px solid #2f4c85;border-radius:999px;padding:5px 11px;font-size:12px;cursor:pointer}}
 .chip-btn:hover{{background:#1d4ed8;color:#fff}}
 </style></head><body><div class="wrap">
-<div class="topbar"><div class="row"><strong>🎵 뉴 쿠글 · 모듈 4 AI 음악 & 차와 음악 (v{M4_VERSION})</strong>
+<div class="topbar"><div class="row"><strong>🎵 늘 봄 · 모듈 4 AI 음악 & 차와 음악 (v{M4_VERSION})</strong>
 <span class="badge" style="color:#4ade80">한국 가요 12장르 작사·작곡 + 유튜브·라디오</span></div>
 <div class="row">
 <span id="tea-timer-badge" class="badge" title="차와 음악 티타임 자동 종료 타이머">🍵 타이머: 꺼짐</span>
@@ -1501,7 +1501,7 @@ class M4Handler(BaseHTTPRequestHandler):
 
 
 def main() -> None:
-    ap = argparse.ArgumentParser(description="뉴 쿠글 모듈 4")
+    ap = argparse.ArgumentParser(description="늘 봄 모듈 4")
     ap.add_argument("--port", type=int, default=DEFAULT_PORT)
     ap.add_argument("--lan", action="store_true")
     args, _ = ap.parse_known_args()
@@ -1511,7 +1511,7 @@ def main() -> None:
     bind_h = core.get_bind_host()
     srv = ThreadingHTTPServer((bind_h, args.port), M4Handler)
     SERVER_REF["server"] = srv
-    print(f"New KOOGLE M4 v{M4_VERSION} listening on {bind_h or 'ALL'}:{args.port}")
+    print(f"늘 봄 M4 v{M4_VERSION} listening on {bind_h or 'ALL'}:{args.port}")
     srv.serve_forever()
 
 

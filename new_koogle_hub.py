@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""뉴 쿠글 (New KOOGLE) · 중앙 허브 (new_koogle_hub.py, 포트 8890, v2.0.0-final)"""
+"""늘 봄 · 중앙 허브 (new_koogle_hub.py, 포트 8890, v2.0.0-final)"""
 
 import argparse
 import json
@@ -95,23 +95,23 @@ def create_desktop_shortcut() -> dict:
         pyw = Path(sys.executable).with_name("pythonw.exe")
         target = str(pyw if pyw.exists() else sys.executable)
         args = f'"{Path(__file__).resolve()}"'
-    lnk = desktop / "뉴 쿠글 (New KOOGLE).lnk"
+    lnk = desktop / "늘 봄.lnk"
     ps_cmd = (
         "$s=(New-Object -ComObject WScript.Shell).CreateShortcut(" + json.dumps(str(lnk)) + ");"
         "$s.TargetPath=" + json.dumps(target) + ";"
         "$s.Arguments=" + json.dumps(args) + ";"
         "$s.WorkingDirectory=" + json.dumps(str(core.BASE_DIR)) + ";"
-        "$s.Description='뉴 쿠글 개인 전용 통합 허브';$s.Save()"
+        "$s.Description='늘 봄 개인 전용 통합 허브';$s.Save()"
     )
     try:
         r = subprocess.run(["powershell", "-NoProfile", "-Command", ps_cmd], capture_output=True, text=True, timeout=8)
         if r.returncode == 0 and lnk.exists():
-            return {"ok": True, "message": "바탕화면에 [뉴 쿠글 (New KOOGLE)] 아이콘을 생성했습니다."}
+            return {"ok": True, "message": "바탕화면에 [늘 봄] 아이콘을 생성했습니다."}
     except Exception:
         pass
-    bat = desktop / "뉴 쿠글 (New KOOGLE).bat"
+    bat = desktop / "늘 봄.bat"
     bat.write_text(f'@echo off\ncd /d "{core.BASE_DIR}"\nstart "" {json.dumps(target)} {args}\n', encoding="utf-8")
-    return {"ok": True, "message": "바탕화면에 [뉴 쿠글 (New KOOGLE).bat] 실행 아이콘을 생성했습니다."}
+    return {"ok": True, "message": "바탕화면에 [늘 봄.bat] 실행 아이콘을 생성했습니다."}
 
 
 def toggle_win_startup(enable: bool) -> dict:
@@ -134,13 +134,13 @@ def toggle_win_startup(enable: bool) -> dict:
     return {"ok": True, "win_startup": False, "message": "Windows 시작 프로그램 등록을 해제했습니다."}
 
 
-HTML_HUB = f"""<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>뉴 쿠글 중앙 허브</title>
+HTML_HUB = f"""<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>늘 봄 중앙 허브</title>
 <style>{core.COMMON_CSS}
 .tabbar{{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0;align-items:center}}
 .tabbtn{{background:#162238;color:#cbd5e1;border:1px solid #2c3e5e;border-radius:8px;padding:7px 12px;cursor:pointer;font-size:13px}}
 .tabbtn.active{{background:#2563eb;color:#fff;border-color:#3b82f6;font-weight:700}}
 </style></head><body><div class="wrap">
-<div class="topbar"><div class="row"><strong>🏠 뉴 쿠글 (New KOOGLE) 중앙 허브 (v{HUB_VERSION})</strong>
+<div class="topbar"><div class="row"><strong>🏠 늘 봄 중앙 허브 (v{HUB_VERSION})</strong>
 <span id="pol-badge" class="badge">주간/월간: -</span>
 <span id="lan-badge" class="badge" title="PC 단독(127.0.0.1) 또는 같은 Wi-Fi 모바일 브라우저 접속 주소">--lan 상태</span></div>
 <div class="row">
@@ -155,13 +155,13 @@ HTML_HUB = f"""<!doctype html><html lang="ko"><head><meta charset="utf-8"><title
 <button type="button" onclick="document.getElementById('help-modal').hidden=false" title="중앙 허브 빠른 도움말 (F1)">📘 도우미(F1)</button>
 <label class="badge"><input id="tip-enabled" type="checkbox" checked> 풍선도움말</label></div></div>
 <div id="ws-tabs" class="tabbar"><button type="button" id="tab-home" class="tabbtn active" onclick="showHome()">🏠 허브 목록</button></div>
-<div id="hub-home" class="panel"><table><tr><th>모듈</th><th>포트</th><th>상태</th><th>열기 (단일 창)</th></tr><tbody id="mod-rows"></tbody></table></div>
+<div id="hub-home" class="panel"><table><tr><th>모듈</th><th>포트</th><th>상태</th><th>열기 (단일 창)</th></tr><tbody id="mod-rows"></tbody><tbody><tr><td><b>모듈 7 · 레트로 합팩 10종</b></td><td>PC</td><td>셈 · F2 도움말</td><td><button class="primary" onclick="playGames(this)">게임 시작</button></td></tr></tbody></table><p id="game-info" role="status"></p></div>
 <div id="ws-view" class="panel" hidden style="padding:8px">
 <div class="row" style="justify-content:space-between;margin-bottom:8px">
 <div class="row"><strong id="ws-title">모듈</strong><span id="ws-port" class="badge"></span></div>
 <div class="row"><button type="button" onclick="reloadMod()">🔄 새로고침</button><button type="button" class="primary" onclick="showHome()">🏠 허브 목록으로</button></div>
 </div>
-<iframe id="mod-frame" allow="autoplay; fullscreen" title="뉴 쿠글 모듈 창" style="width:100%;height:calc(100vh - 205px);min-height:560px;border:1px solid #2c3e5e;border-radius:10px;background:#0b1220"></iframe>
+<iframe id="mod-frame" allow="autoplay; fullscreen" title="늘 봄 모듈 창" style="width:100%;height:calc(100vh - 205px);min-height:560px;border:1px solid #2c3e5e;border-radius:10px;background:#0b1220"></iframe>
 </div>
 </div>
 <script>{core.COMMON_TIP_AND_HELP_JS}
@@ -199,6 +199,15 @@ function reloadMod(){{const fr=document.getElementById('mod-frame');if(fr.src)fr
 function openManual(){{window.open('/manual','_blank','noopener');}}
 async function loadState(){{const d=await apiJson('/api/hub/state');LAST_MODS=d.modules||[];document.getElementById('pol-badge').textContent=`주간 D-${{d.policy.weekly_remaining_days}} · 월간 D-${{d.policy.monthly_remaining_days}}`;const lb=document.getElementById('lan-badge');if(lb){{if(d.lan_mode){{lb.textContent=`📱 모바일 Wi-Fi: ${{d.lan_url}}`;lb.style.color='#4ade80';}}else{{lb.textContent='🔒 PC 단독(127.0.0.1)';lb.style.color='#93c5fd';}}}}document.getElementById('win-start').checked=Boolean(d.win_startup);document.getElementById('mod-rows').innerHTML=LAST_MODS.map(m=>`<tr><td><b>${{esc(m.name)}}</b></td><td>${{m.port}}</td><td>${{m.running?'🟢 실행 중':'⚪ 대기'}}</td><td><button type="button" class="primary" onclick="openMod('${{m.id}}',${{m.port}},'${{esc(m.name)}}')">열기</button></td></tr>`
 ).join('');renderTabs();}}
+async function playGames(btn){{
+  const info=document.getElementById('game-info');
+  btn.disabled=true;
+  info.textContent='게임 준비 중…';
+  try{{
+    const r=await apiJson('/api/hub/games',{{method:'POST',headers:{{'Content-Type':'application/json','X-Neulbom':'games'}},body:'{{}}'}});
+    info.textContent=r.message;
+  }}catch(e){{info.textContent=e.message;}}finally{{btn.disabled=false;}}
+}}
 async function startAll(){{const d=await apiJson('/api/hub/start_all',{{method:'POST',headers:{{'Content-Type':'application/json'}},body:'{{}}'}});toast(d.message);loadState();}}
 async function stopAll(){{const d=await apiJson('/api/hub/stop_all',{{method:'POST',headers:{{'Content-Type':'application/json'}},body:'{{}}'}});toast(d.message);showHome();}}
 async function chkAll(){{const d=await apiJson('/api/hub/check',{{method:'POST',headers:{{'Content-Type':'application/json'}},body:'{{}}'}});toast(d.ok?'전 모듈 문법·무결성 통과!':'일부 모듈 점검 필요');}}
@@ -215,7 +224,7 @@ MANUAL_HTML = """<!doctype html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>뉴 쿠글 (New KOOGLE) 통합 사용설명서 · 편집/인쇄 매뉴얼</title>
+<title>늘 봄 통합 사용설명서 · 편집/인쇄 매뉴얼</title>
 <style>
   :root{--bg:#f8fafc;--card:#ffffff;--ink:#0f172a;--muted:#475569;--line:#cbd5e1;--blue:#1d4ed8;--green:#15803d;--amber:#b45309}
   *{box-sizing:border-box}
@@ -255,7 +264,7 @@ MANUAL_HTML = """<!doctype html>
 <body>
 <div class="toolbar">
   <div class="grp">
-    <strong>📖 뉴 쿠글 (New KOOGLE) 통합 사용설명서</strong>
+    <strong>📖 늘 봄 통합 사용설명서</strong>
     <span id="edit-stat" class="badge">읽기 모드</span>
   </div>
   <div class="grp">
@@ -267,7 +276,7 @@ MANUAL_HTML = """<!doctype html>
 </div>
 
 <main id="manual-body" class="sheet">
-  <h1>뉴 쿠글 (New KOOGLE) 통합 사용설명서</h1>
+  <h1>늘 봄 통합 사용설명서</h1>
   <p style="color:#475569"><b>개인 전용 로컬 통합 시스템</b> · 0원 무료 기본 동작 · 로그인 없음 · PC 단독(127.0.0.1) 및 같은 Wi-Fi 모바일(--lan) 지원</p>
 
   <div class="note-box">
@@ -285,6 +294,7 @@ MANUAL_HTML = """<!doctype html>
     <tr><td><b>모듈 5 · 철통 보안</b> (<code>new_koogle_m5_security.py</code>)</td><td>8895</td><td>YARA 패턴·샤논 엔트로피·헤더 위장 검사, URL 피싱/SSRF 차단, SHA-256 무결성 감시</td></tr>
     <tr><td><b>모듈 6 · 업데이트 &amp; 롤백</b> (<code>new_koogle_m6_updater.py</code>)</td><td>8896</td><td>공식 자료·수가·도움말 확인 및 업데이트 추적, .TXT 일괄 동기화, 원클릭 직전 백업 롤백</td></tr>
   </table>
+  <p>모듈 7 · 합팩은 PC에서 게임 시작을 누르세요. F2 도움말, F3 시범. 설치는 games7/README.md 참고.</p>
   <p><small>※ 모듈 2는 스마트 TV(On-Demand, 로컬 127.0.0.1:8892 전용)로 동작하며, 허브 전체 실행 시에는 트래픽 절약을 위해 자동 시작하지 않고 탭을 누를 때 실행됩니다.</small></p>
 
   <h2>2. 실행 방법 (PC 단독 &amp; 안드로이드 모바일 Wi-Fi)</h2>
@@ -405,8 +415,8 @@ class HubHandler(BaseHTTPRequestHandler):
             from new_koogle_help import render
             return self._reply(200, render(MANUAL_HTML,"manual"), "text/html")
         if p == "/":
-            page = core.inject_help_and_tip(HTML_HUB, "뉴 쿠글 중앙 허브", [
-                "로컬 PC(127.0.0.1) 및 같은 Wi-Fi(--lan)에서 바로 실행하는 뉴 쿠글 통합 허브입니다.",
+            page = core.inject_help_and_tip(HTML_HUB, "늘 봄 중앙 허브", [
+                "로컬 PC(127.0.0.1) 및 같은 Wi-Fi(--lan)에서 바로 실행하는 늘 봄 통합 허브입니다.",
                 "▶ 전체 실행을 한 번 누르면 이후 허브를 켤 때 등록된 모듈(1·3·4·5·6)을 자동으로 함께 실행합니다.",
                 "각 모듈의 [열기] 버튼이나 상단 탭을 누르면 새 창을 띄우지 않고 현재 허브 창 안에서 바로 전환됩니다.",
                 "📖 사용설명서 버튼을 누르면 전 모듈 매뉴얼을 새 탭에서 열고 화면 편집·저장·A4 인쇄할 수 있습니다.",
@@ -426,6 +436,11 @@ class HubHandler(BaseHTTPRequestHandler):
         p = urlsplit(self.path).path
         try:
             body = core.read_json_body(self)
+            if p == "/api/hub/games":
+                import new_koogle_m7_games as games
+                if not games.allowed(self):
+                    return self._json(403, {"ok": False, "error": "허브 PC에서 127.0.0.1로 접속하세요."})
+                return self._json(200, {"ok": True, "message": games.start(core.BASE_DIR)})
             if p == "/api/hub/start_all":
                 return self._json(200, start_all_modules())
             if p == "/api/hub/open_module":
@@ -463,7 +478,7 @@ def open_hub_page(port: int) -> None:
 
 
 def main() -> None:
-    ap = argparse.ArgumentParser(description="뉴 쿠글 중앙 허브")
+    ap = argparse.ArgumentParser(description="늘 봄 중앙 허브")
     ap.add_argument("--port", type=int, default=DEFAULT_PORT)
     ap.add_argument("--no-browser", action="store_true", help="브라우저 자동 열기 생략")
     ap.add_argument("--lan", action="store_true", help="같은 Wi-Fi 내 스마트폰 브라우저 원격 접속 허용")
@@ -484,7 +499,7 @@ def main() -> None:
                 busy_ports.append(port)
 
     if busy_ports:
-        print(f"[RESTART] 기존 뉴 쿠글 포트({busy_ports}) 안전 종료 중...")
+        print(f"[RESTART] 기존 늘 봄 포트({busy_ports}) 안전 종료 중...")
         for port in busy_ports:
             core.stop_local_port(port)
         deadline = time.monotonic() + 5.0
@@ -502,7 +517,7 @@ def main() -> None:
 
     if busy_ports:
         if args.port in busy_ports and core.probe_new_koogle_hub(args.port):
-            print(f"New KOOGLE Hub already running on port {args.port}. Opening browser...")
+            print(f"늘 봄 Hub already running on port {args.port}. Opening browser...")
             if not args.no_browser:
                 open_hub_page(args.port)
             return
@@ -514,14 +529,14 @@ def main() -> None:
         bind_h = core.get_bind_host()
         srv = ThreadingHTTPServer((bind_h, args.port), HubHandler)
     except OSError:
-        print(f"New KOOGLE Hub already running on port {args.port}")
+        print(f"늘 봄 Hub already running on port {args.port}")
         if not args.no_browser:
             open_hub_page(args.port)
         return
     if not args.no_browser:
         threading.Timer(0.8, open_hub_page, args=(args.port,)).start()
     SERVER_REF["server"] = srv
-    print(f"New KOOGLE Hub v{HUB_VERSION} listening on {bind_h or 'ALL'}:{args.port}")
+    print(f"늘 봄 Hub v{HUB_VERSION} listening on {bind_h or 'ALL'}:{args.port}")
     if core.is_lan_mode():
         print(f"Mobile Wi-Fi URL: http://{core.get_lan_ip()}:{args.port}/")
     try:

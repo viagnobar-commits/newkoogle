@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-뉴 쿠글 (New KOOGLE) · 원클릭 통합 실행기 (new_koogle_launcher.py)
+늘 봄 · 원클릭 통합 실행기 (new_koogle_launcher.py)
 ================================================================================
 - .TXT 사본만 있어도 .PY로 자동 복원
 - --check : 전 모듈 문법 & 무결성 사전 점검
@@ -139,7 +139,7 @@ def check_all() -> bool:
 
 
 def main() -> None:
-    ap = argparse.ArgumentParser(description="뉴 쿠글 통합 실행기")
+    ap = argparse.ArgumentParser(description="늘 봄 통합 실행기")
     ap.add_argument("--check", action="store_true")
     ap.add_argument("--txt", action="store_true")
     ap.add_argument("--all", action="store_true")
@@ -163,7 +163,7 @@ def main() -> None:
     if getattr(sys, "frozen", False):
         env["PYINSTALLER_RESET_ENVIRONMENT"] = "1"
     subprocess.Popen(cmd, cwd=str(BASE_DIR), env=env)
-    print("New KOOGLE Hub started.")
+    print("늘 봄 Hub started.")
 
 
 if __name__ == "__main__":

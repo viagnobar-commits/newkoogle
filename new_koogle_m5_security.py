@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-뉴 쿠글 (New KOOGLE) · 모듈 5 · 철통 보안·백신·무결성 감시 엔진 (new_koogle_m5_security.py, 포트 8895)
+늘 봄 · 모듈 5 · 철통 보안·백신·무결성 감시 엔진 (new_koogle_m5_security.py, 포트 8895)
 ================================================================================
 - 정적 YARA 스타일 탐지 (위험 실행코드·난독화·원격 다운로드)
 - 샤논 엔트로피(>=7.2) · 매직 바이트 위장(MZ/PK/ELF) · 평문 API 키 유출 탐지
@@ -106,9 +106,9 @@ def verify_modules_integrity(reset_baseline: bool = False) -> dict:
     return {"ok": True, "status": "verified" if not mismatches else "changed", "count": len(cur_hashes), "mismatches": mismatches}
 
 
-HTML_M5 = f"""<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>뉴 쿠글 · 모듈 5 철통 보안</title>
+HTML_M5 = f"""<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>늘 봄 · 모듈 5 철통 보안</title>
 <style>{core.COMMON_CSS}</style></head><body><div class="wrap">
-<div class="topbar"><div class="row"><strong>🛡 뉴 쿠글 · 모듈 5 철통 보안 · 무결성 감시 (v{M5_VERSION})</strong></div>
+<div class="topbar"><div class="row"><strong>🛡 늘 봄 · 모듈 5 철통 보안 · 무결성 감시 (v{M5_VERSION})</strong></div>
 <div class="row"><button type="button" onclick="verifyInt(false)" class="primary">🔍 모듈 무결성 점검</button>
 <button type="button" onclick="verifyInt(true)">📌 기준선 갱신</button>
 <button type="button" onclick="document.getElementById('help-modal').hidden=false">📘 도우미(F1)</button>
@@ -183,7 +183,7 @@ class M5Handler(BaseHTTPRequestHandler):
 
 
 def main() -> None:
-    ap = argparse.ArgumentParser(description="뉴 쿠글 모듈 5")
+    ap = argparse.ArgumentParser(description="늘 봄 모듈 5")
     ap.add_argument("--port", type=int, default=DEFAULT_PORT)
     ap.add_argument("--lan", action="store_true")
     args, _ = ap.parse_known_args()
@@ -193,7 +193,7 @@ def main() -> None:
     bind_h = core.get_bind_host()
     srv = ThreadingHTTPServer((bind_h, args.port), M5Handler)
     SERVER_REF["server"] = srv
-    print(f"New KOOGLE M5 v{M5_VERSION} listening on {bind_h or 'ALL'}:{args.port}")
+    print(f"늘 봄 M5 v{M5_VERSION} listening on {bind_h or 'ALL'}:{args.port}")
     srv.serve_forever()
 
 

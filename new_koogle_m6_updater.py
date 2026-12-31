@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-뉴 쿠글 (New KOOGLE) · 모듈 6 · 개인용 로컬 업데이트 & 주간/월간 이력 관리 (new_koogle_m6_updater.py, 포트 8896)
+늘 봄 · 모듈 6 · 개인용 로컬 업데이트 & 주간/월간 이력 관리 (new_koogle_m6_updater.py, 포트 8896)
 ================================================================================
 - 주간(7일) / 월간(30일) 최신 웹 문서 반영 주기 추적 및 알림
 - 스테이징 문법 검증(py_compile) -> 백업(_latest_good) -> 안전 교체 -> 원클릭 롤백
@@ -28,7 +28,7 @@ SERVER_REF = {"server": None}
 
 
 def export_all_to_txt() -> dict:
-    """뉴 쿠글 전 모듈(.py)을 동일한 .txt 사본으로 일괄 생성/동기화합니다."""
+    """늘 봄 전 모듈(.py)을 동일한 .txt 사본으로 일괄 생성/동기화합니다."""
     exported = []
     for p in sorted(core.BASE_DIR.glob("new_koogle_*.py")):
         txt_p = p.with_suffix(".txt")
@@ -85,9 +85,9 @@ def rollback_module(filename: str) -> dict:
     return {"ok": True, "message": f"{fname} 및 .txt 사본을 직전 백업으로 롤백했습니다."}
 
 
-HTML_M6 = f"""<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>뉴 쿠글 · 모듈 6 업데이트</title>
+HTML_M6 = f"""<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>늘 봄 · 모듈 6 업데이트</title>
 <style>{core.COMMON_CSS}</style></head><body><div class="wrap">
-<div class="topbar"><div class="row"><strong>🔄 뉴 쿠글 · 모듈 6 전체 모듈 업데이트 (v{M6_VERSION})</strong></div>
+<div class="topbar"><div class="row"><strong>🔄 늘 봄 · 모듈 6 전체 모듈 업데이트 (v{M6_VERSION})</strong></div>
 <div class="row"><button type="button" class="primary" onclick="exportTxt()">📄 전 모듈 .TXT 일괄 생성</button>
 <button type="button" onclick="document.getElementById('help-modal').hidden=false">📘 도우미(F1)</button>
 <label class="badge"><input id="tip-enabled" type="checkbox" checked> 풍선도움말</label></div></div>
@@ -235,7 +235,7 @@ class M6Handler(BaseHTTPRequestHandler):
 
 
 def main() -> None:
-    ap = argparse.ArgumentParser(description="뉴 쿠글 모듈 6")
+    ap = argparse.ArgumentParser(description="늘 봄 모듈 6")
     ap.add_argument("--port", type=int, default=DEFAULT_PORT)
     ap.add_argument("--lan", action="store_true")
     args, _ = ap.parse_known_args()
@@ -244,7 +244,7 @@ def main() -> None:
     bind_h = core.get_bind_host()
     srv = ThreadingHTTPServer((bind_h, args.port), M6Handler)
     SERVER_REF["server"] = srv
-    print(f"New KOOGLE M6 v{M6_VERSION} listening on {bind_h or 'ALL'}:{args.port}")
+    print(f"늘 봄 M6 v{M6_VERSION} listening on {bind_h or 'ALL'}:{args.port}")
     threading.Thread(target=updates.scheduler,daemon=True).start()
     threading.Thread(target=rates.scheduler,daemon=True).start()
     srv.serve_forever()

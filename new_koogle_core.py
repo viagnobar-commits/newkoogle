@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-뉴 쿠글 (New KOOGLE) · 공통 코어 & 철통 보안 엔진 (new_koogle_core.py, v2.0.0)
+늘 봄 · 공통 코어 & 철통 보안 엔진 (new_koogle_core.py, v2.0.0)
 ================================================================================
 - 로컬 호스트(127.0.0.1) 및 선택형 같은 Wi-Fi(--lan) 실행 · 외부 인터넷 노출 차단
 - 로그인 없는 공개 실행판 (개인정보·이메일·인증 해시 미포함)
@@ -51,7 +51,7 @@ PORTS = {
 }
 
 MODULE_REGISTRY = [
-    {"id": "hub", "no": 0, "name": "뉴 쿠글 중앙 허브", "file": "new_koogle_hub.py", "port": 8890},
+    {"id": "hub", "no": 0, "name": "늘 봄 중앙 허브", "file": "new_koogle_hub.py", "port": 8890},
     {"id": "m1", "no": 1, "name": "모듈 1 · 통합검색·웹문서·논리연산", "file": "new_koogle_m1_portal.py", "port": 8891},
     {"id": "m2", "no": 2, "name": "모듈 2 · 스마트 TV (On-Demand)", "file": "new_koogle_m2_tv.py", "port": 8892, "on_demand": True},
     {"id": "m3", "no": 3, "name": "모듈 3 · 재가요양센터 통합관리", "file": "new_koogle_m3_care.py", "port": 8893},
@@ -200,7 +200,7 @@ def get_update_policy_status() -> dict:
         "last_update_str": time.strftime("%Y-%m-%d %H:%M:%S"),
         "weekly_days": 7,
         "monthly_days": 30,
-        "history": [{"ver": NEW_KOOGLE_VERSION, "ts": time.strftime("%Y-%m-%d %H:%M:%S"), "note": "뉴 쿠글 v2.0.0 전체 감사·보완"}],
+        "history": [{"ver": NEW_KOOGLE_VERSION, "ts": time.strftime("%Y-%m-%d %H:%M:%S"), "note": "늘 봄 v2.0.0 전체 감사·보완"}],
     })
     if not UPDATE_LOG_PATH.exists():
         atomic_write_json(UPDATE_LOG_PATH, pol)

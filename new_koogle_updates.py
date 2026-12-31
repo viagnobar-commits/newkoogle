@@ -19,7 +19,7 @@ SOURCES = {
     "m4":("4 음악 · Gemini API","https://aistudio.google.com/docs/changelog"),
     "m5":("5 보안 · Python 보안 공지","https://api.github.com/repos/psf/advisory-database/commits?per_page=1"),
     "m6":("6 업데이트 · GitHub Releases","https://docs.github.com/en/rest/releases/releases"),
-    "release":("뉴 쿠글 배포 목록","https://api.github.com/repos/viagnobar-commits/newkoogle/releases"),
+    "release":("늘 봄 배포 목록","https://api.github.com/repos/viagnobar-commits/newkoogle/releases"),
 }
 DEFAULTS={"hub":3,"m1":5,"m2":[],"m4":[],"m5":[],"m6":7}
 LOCK=threading.Lock()

@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-뉴 쿠글 (New KOOGLE) · 모듈 3 · 재가요양센터 제공일별 통합 관리 (new_koogle_m3_care.py, 포트 8893)
+늘 봄 · 모듈 3 · 재가요양센터 제공일별 통합 관리 (new_koogle_m3_care.py, 포트 8893)
 ================================================================================
 - 개인 전용 로컬 호스트(127.0.0.1:8893) 단독 실행 · 수급자/직원 데이터 외부 전송 금지
 - 2026년 고시 기준 등급별 월 한도액 · 방문요양(30~240분)/방문목욕 수가 · 본인부담(15%/9%/6%/0%)
@@ -661,14 +661,14 @@ def run_nl_care(cmd: str) -> dict:
     }
 
 
-HTML_M3 = f"""<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>뉴 쿠글 · 모듈 3 재가요양센터 통합관리</title>
+HTML_M3 = f"""<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>늘 봄 · 모듈 3 재가요양센터 통합관리</title>
 <style>{core.COMMON_CSS}
 .tabs{{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}}
 .tab{{background:#162238;color:#cbd5e1;border:1px solid #2c3e5e;border-radius:8px;padding:7px 12px;cursor:pointer;font-size:13px}}
 .tab.active{{background:#2563eb;color:#fff;border-color:#3b82f6;font-weight:700}}
 .pill-ok{{color:#4ade80;font-weight:700}} .pill-warn{{color:#f87171;font-weight:700}}
 </style></head><body><div class="wrap">
-<div class="topbar"><div class="row"><strong>🏥 뉴 쿠글 · 모듈 3 재가요양센터 제공일별 통합관리 (v{M3_VERSION})</strong>
+<div class="topbar"><div class="row"><strong>🏥 늘 봄 · 모듈 3 재가요양센터 제공일별 통합관리 (v{M3_VERSION})</strong>
 <span class="badge" style="color:#4ade80">로컬 SQLite 전용 · 개인정보 외부전송 차단</span>
 <span id="top-score" class="badge">예상점수: -</span>
 <span id="top-sched" class="badge">미완료 일정: -</span></div>
@@ -927,7 +927,7 @@ class M3Handler(BaseHTTPRequestHandler):
 
 
 def main() -> None:
-    ap = argparse.ArgumentParser(description="뉴 쿠글 모듈 3")
+    ap = argparse.ArgumentParser(description="늘 봄 모듈 3")
     ap.add_argument("--port", type=int, default=DEFAULT_PORT)
     ap.add_argument("--lan", action="store_true")
     args, _ = ap.parse_known_args()
@@ -937,7 +937,7 @@ def main() -> None:
     bind_h = core.get_bind_host()
     srv = ThreadingHTTPServer((bind_h, args.port), M3Handler)
     SERVER_REF["server"] = srv
-    print(f"New KOOGLE M3 v{M3_VERSION} listening on {bind_h or 'ALL'}:{args.port}")
+    print(f"늘 봄 M3 v{M3_VERSION} listening on {bind_h or 'ALL'}:{args.port}")
     srv.serve_forever()
 
 

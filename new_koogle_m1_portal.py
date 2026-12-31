@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-뉴 쿠글 (New KOOGLE) · 모듈 1 · 통합검색 · 웹 문서 수집 · 5슬롯 논리연산 (new_koogle_m1_portal.py, 포트 8891)
+늘 봄 · 모듈 1 · 통합검색 · 웹 문서 수집 · 5슬롯 논리연산 (new_koogle_m1_portal.py, 포트 8891)
 ================================================================================
 - 개인 전용 로컬 호스트(127.0.0.1:8891) 단독 실행
 - k19.py 통합 결과 창(탭1 기본 사이트 검색 Google/Yahoo/Edge · 탭2 검색결과 12건 P1~ 페이지네이션) 복원
@@ -1576,7 +1576,7 @@ def _build_ai_prompt(filled_slots: list[tuple[str, dict]], user_question: str = 
     joined = "\n\n---\n\n".join(blocks)
     q_line = f"사용자 입력(단어/질문): {user_question}\n" if user_question else ""
     return (
-        "너는 뉴 쿠글(New KOOGLE)의 대화형 설명 주체다. 아래에 제공된 가장 관련 있고 최신인 자료들만 근거로, "
+        "너는 늘 봄의 대화형 설명 주체다. 아래에 제공된 가장 관련 있고 최신인 자료들만 근거로, "
         "링크 목록을 나열하지 말고 사용자에게 직접 말하듯 자연스럽게 설명·요약·정리해 주어라. 없는 내용은 지어내지 마라.\n"
         f"{q_line}"
         "다음 구조로 알기 쉽게 답변하라:\n"
@@ -1698,7 +1698,7 @@ def _analyze_docs_hybrid(
 
         q_disp = user_question.strip() or (docs[0][1].get("title") or "선택 문서")
         lines = [
-            f"💬 뉴 쿠글 설명 · 요약 정리 — 「{q_disp}」",
+            f"💬 늘 봄 설명 · 요약 정리 — 「{q_disp}」",
             f"• 기준: 가장 관련도 높은 최신 자료 {len(docs)}건 ({used_engine})",
             f"• 핵심 키워드: {', '.join(top_kw[:8]) if top_kw else '-'}",
             "",
@@ -2127,7 +2127,7 @@ def run_nl(cmd: str) -> dict:
     return {"ok": True, "reply": rep}
 
 
-HTML_M1 = f"""<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>뉴 쿠글 · 모듈 1 통합 포털</title>
+HTML_M1 = f"""<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>늘 봄 · 모듈 1 통합 포털</title>
 <style>{core.COMMON_CSS}
 .tabs{{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}}
 .tab{{background:#162238;color:#cbd5e1;border:1px solid #2c3e5e;border-radius:8px;padding:7px 12px;cursor:pointer;font-size:13px}}
@@ -2138,7 +2138,7 @@ HTML_M1 = f"""<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>
 .res-url{{display:block;font-size:11.5px;color:#60a5fa;text-decoration:none;word-break:break-all;margin:3px 0 4px 0}}
 .res-url:hover{{text-decoration:underline;color:#93c5fd}}
 </style></head><body><div class="wrap">
-<div class="topbar"><div class="row"><strong>🔍 뉴 쿠글 · 모듈 1 통합 포털 (v{M1_VERSION})</strong>
+<div class="topbar"><div class="row"><strong>🔍 늘 봄 · 모듈 1 통합 포털 (v{M1_VERSION})</strong>
 <span id="pol-badge" class="badge">주간/월간 점검: -</span>
 <span id="browser-badge" class="badge" title="현재 접속한 웹 브라우저와 기기 내 자동 번역 지원 여부를 표시합니다.">🌐 브라우저 확인 중...</span></div>
 <div class="row"><button type="button" onclick="openAiModal()" title="0원 로컬 TextRank · PC 내장 Ollama · 선택형 Gemini API 요약 엔진 설정">🧠 요약 엔진</button>
@@ -2737,7 +2737,7 @@ function openTranslateGuide(){{
       <div><b>💡 ${{esc(b.name)}} 맞춤형 한글 번역 조언</b></div>
       <div style="margin-top:6px">${{b.advice}}</div>
     </div>
-    <div class="badge" style="margin-top:8px;display:block">보안 원칙: 뉴 쿠글은 유료 외부 번역 API나 개인정보 전송 없이 브라우저 자체 번역만 활용합니다.</div>
+    <div class="badge" style="margin-top:8px;display:block">보안 원칙: 늘 봄은 유료 외부 번역 API나 개인정보 전송 없이 브라우저 자체 번역만 활용합니다.</div>
   `;
   document.getElementById('tr-modal').hidden=false;
 }}
@@ -2980,7 +2980,7 @@ class M1Handler(BaseHTTPRequestHandler):
 
 
 def main() -> None:
-    ap = argparse.ArgumentParser(description="뉴 쿠글 모듈 1")
+    ap = argparse.ArgumentParser(description="늘 봄 모듈 1")
     ap.add_argument("--port", type=int, default=DEFAULT_PORT)
     ap.add_argument("--lan", action="store_true")
     ap.add_argument("--open-browser", action="store_true")
@@ -2998,7 +2998,7 @@ def main() -> None:
             srv.server_close()
             raise
     SERVER_REF["server"] = srv
-    print(f"New KOOGLE M1 v{M1_VERSION} listening on {bind_h or 'ALL'}:{args.port}")
+    print(f"늘 봄 M1 v{M1_VERSION} listening on {bind_h or 'ALL'}:{args.port}")
     if args.open_browser:
         import threading
         import webbrowser
