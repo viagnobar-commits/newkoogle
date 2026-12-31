@@ -33,7 +33,7 @@ jobs:
           for system in Windows Linux; do
             dir="Neulbom-40.2-$system"
             mkdir "$dir"
-            git archive HEAD | tar -x -C "$dir"
+            git archive HEAD -- . ":!downloads" | tar -x -C "$dir"
             ext=exe
             if [ "$system" = Linux ]; then ext=x86_64; fi
             cp games7/HapPack.$ext.* games7/GODOT-*.txt "$dir/games7/"
@@ -50,3 +50,74 @@ jobs:
           name: Neulbom-40.2-Linux
           path: Neulbom-40.2-Linux.zip
           compression-level: 0
+      - uses: actions/upload-artifact@v4
+        with:
+          name: game-runtime-windows
+          path: |
+            games7/HapPack.exe.zip
+            games7/HapPack.exe.sha256
+            games7/GODOT-*.txt
+          if-no-files-found: error
+  standalone:
+    needs: export
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@v4
+        with:
+          name: game-runtime-windows
+          path: games7
+      - name: Build and test Windows client
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          python -m pip install pyinstaller -r requirements.txt
+          if ($LASTEXITCODE) {exit 1}
+          python -m unittest discover -v
+          if ($LASTEXITCODE) {exit 1}
+          foreach ($m in 'hub','launcher','m1_portal','m2_tv','m3_care','m4_music','m5_security','m6_updater') {
+            python -m PyInstaller --add-data "publisher_keys.json:." --paths tv_m2 --noconfirm --onefile --name "neulbom_$m" "neulbom_$m.py"
+            if ($LASTEXITCODE) {exit 1}
+          }
+          python package_release.py
+          if ($LASTEXITCODE) {exit 1}
+          Expand-Archive release/NEULBOM_Windows_v40.2.zip -DestinationPath client
+          & .\client\neulbom_launcher.exe --check
+          if ($LASTEXITCODE) {exit 1}
+          Expand-Archive client/games7/HapPack.exe.zip -DestinationPath client/games7/runtime
+          $game = Start-Process -FilePath "$PWD/client/games7/runtime/HapPack.exe" -ArgumentList '--headless','--quit-after','90' -PassThru
+          if (!$game.WaitForExit(90000) -or $game.ExitCode -ne 0) {throw 'Game smoke test failed'}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Neulbom-standalone-Windows
+          path: |
+            release/NEULBOM_Windows_v40.2.zip
+            release/SHA256SUMS.txt
+            release/NEULBOM_v40.2_All_Source.*
+          if-no-files-found: error
+  preview:
+    if: github.repository == 'viagnobar-commits/newkoogle' && github.ref == 'refs/heads/neulbom-v40.2' && github.event.head_commit.message == 'Publish Neulbom 40.2 module 7 download'
+    needs: standalone
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Neulbom-standalone-Windows
+      - name: Publish verified preview without changing latest
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          sha256sum -c SHA256SUMS.txt
+          tag=neulbom-v40.2-preview1
+          gh release create "$tag" NEULBOM_Windows_v40.2.zip SHA256SUMS.txt NEULBOM_v40.2_All_Source.py NEULBOM_v40.2_All_Source.txt --target "$GITHUB_SHA" --prerelease --latest=false --title "늘봄 40.2 · Windows x64 시험판" --notes "ZIP을 새 폴더에 모두 풀고 neulbom_launcher.exe를 실행하세요. 전체 실행에 모듈 7이 포함됩니다. 게임을 종료하기 전에 저장하세요."

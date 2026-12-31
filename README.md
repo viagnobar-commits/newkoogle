@@ -1,5 +1,11 @@
 # 늘봄 v40.2 시험판
 
+**[Windows x64 실행기와 모듈 1~7 ZIP 다운로드](https://github.com/viagnobar-commits/newkoogle/raw/refs/heads/neulbom-v40.2/downloads/Neulbom_v40.2_Windows_AllStart.zip)** · [SHA256 확인](downloads/SHA256SUMS.txt)
+
+이 ZIP은 Python이 필요한 실행기 버전입니다. 전체 압축을 풀어 Neulbom.exe를 실행하세요. 모듈 7은 첫 실행 때 Godot 4.8 다운로드를 요청할 수 있습니다. Windows 게시자 서명은 없습니다.
+
+[독립 실행판 빌드 상태](https://github.com/viagnobar-commits/newkoogle/actions/workflows/neulbom.yml) · [시험판 목록](https://github.com/viagnobar-commits/newkoogle/releases)
+
 PC 허브에서 통합 검색, 스마트 TV, 요양 관리, 음악, 보안, 업데이트, 레트로 합팩을 엽니다.
 전체 실행은 모듈 1·3·4·5·6·7을 함께 엽니다. 모듈 2는 선택할 때만 시작합니다. 전체 중지는 게임도 닫으니 먼저 저장하세요. 전체 실행 상태는 다음 허브 시작 때 복원됩니다.
 허브와 모듈의 소스 이름은 neulbom으로 통일했습니다. 원래 저장소 주소와 서명된 자료의 식별자는 호환성을 위해 유지합니다.
