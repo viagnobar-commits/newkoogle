@@ -1,5 +1,11 @@
 # 늘봄 v40.2 시험판
 
+**[늘봄 Windows x64 휴대용 빌드 40.2.1 다운로드](https://github.com/viagnobar-commits/newkoogle/archive/refs/heads/neulbom-win64-40.2.1.zip)**
+
+이 ZIP은 Python 3.14를 포함합니다. 모두 압축 해제 후 Neulbom.exe를 실행하세요. 모듈 7 최초 실행에는 Godot 4.8 다운로드가 필요할 수 있습니다. 게임 창에서 F1 조작법, F2 셈 호출, F3 시범을 사용하세요. Windows 실기기 검증 전 시험판이며 서명 자료 갱신용 cryptography는 포함되지 않습니다.
+
+## 이전 소스판
+
 **[Windows x64 실행기와 모듈 1~7 ZIP 다운로드](https://github.com/viagnobar-commits/newkoogle/raw/refs/heads/neulbom-v40.2/downloads/Neulbom_v40.2_Windows_AllStart.zip)** · [SHA256 확인](downloads/SHA256SUMS.txt)
 
 이 ZIP은 Python이 필요한 실행기 버전입니다. 전체 압축을 풀어 Neulbom.exe를 실행하세요. 모듈 7은 첫 실행 때 Godot 4.8 다운로드를 요청할 수 있습니다. Windows 게시자 서명은 없습니다.

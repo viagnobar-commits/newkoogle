@@ -226,6 +226,7 @@ function describe(t){
    if(/^\d$/.test(label))return '채널 번호 '+label+'을 입력합니다.';
    if(/^\d+분$/.test(plain))return plain+' 후 재생을 멈추도록 예약합니다.';
    if(plain==='5초')return label.includes('⏮')?'5초 뒤로 이동합니다.':'5초 앞으로 이동합니다.';
+   if(plain==='게임 시작'||plain==='모듈 7 · 게임')return '합팩 10종을 별도 창으로 엽니다. F1 조작법, F2 셈, F3 시범.';
    if(plain.startsWith('모듈 '))return plain+' 화면으로 전환합니다.';
    if(/^P\d+$/.test(label))return label.slice(1)+'쪽의 검색 결과를 표시합니다.';
    if(plain==='열기')return (t.closest('tr')?.cells[0]?.innerText||'선택한 모듈')+' 화면을 엽니다.';
@@ -312,6 +313,8 @@ def render(page,key,details=()):
     cb='' if 'id="tip-enabled"' in page else '<label><input type="checkbox" id="tip-enabled" checked> 풍선 도움말 사용</label>'
     data=json.dumps(dict(fields=FIELDS,actions=ACTIONS,tips=pages.get(key,{}).get("tips",{})),ensure_ascii=False).replace("<","\\u003c").replace(">","\\u003e").replace("&","\\u0026")
     more='<details><summary>기능별 상세 안내</summary><ul>'+''.join('<li>'+html.escape(x)+'</li>' for x in details)+'</ul></details>' if details else ''
+    if key=="hub":
+        more='<section><h3>모듈 7 · 레트로 합팩</h3><p>게임 시작 또는 전체 실행을 누르세요. 첫 실행 때 Godot 다운로드를 요청할 수 있습니다.</p><p>게임 창에서 F1은 조작법, F2는 셈 호출, F3은 시범입니다. 셈을 켜고 이용하세요. 전체 중지 전에 저장하세요.</p></section>'+more
     extra=STYLE+'<dialog id="help-modal" aria-label="화면별 도우미"><button type="button">닫기</button><strong>도우미 · F1</strong>'+section(key,pages)+more+cb+'<p>Esc로 닫기 · '+html.escape(version)+'</p></dialog><div id="nk-tip" role="tooltip" hidden></div><div hidden id="nk-guide-data">'+html.escape(data)+'</div><script>'+JS+'</script>'
     before,sep,after=page.rpartition("</body>")
     return before+extra+sep+after if sep else page+extra

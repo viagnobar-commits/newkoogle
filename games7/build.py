@@ -7,7 +7,7 @@ assert subprocess.check_output([editor, "--version"], text=True).startswith("4.8
 with tempfile.TemporaryDirectory() as tmp:
     work = Path(tmp)
     src = root / "HapPack_10in1_v4.3_SAM.zip"
-    assert hashlib.sha256(src.read_bytes()).hexdigest() == "760ccc428643df9a1699bc924e467aa809ce028fd1e3ef62f7399e06bccf4979"
+    assert hashlib.sha256(src.read_bytes()).hexdigest() == "0e5bc4a4bce8df5978dea1a6801f6553377c5d7029e8a9abe75002ae2dd07a1b"
     with zipfile.ZipFile(src) as z:
         z.extractall(work)
     project = work / "happack_6in1_godot4"

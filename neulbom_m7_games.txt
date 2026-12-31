@@ -83,7 +83,7 @@ def start(base, download=False):
         else:
             package = folder / "HapPack_10in1_v4.3_SAM.zip"
             if not project.exists() and package.is_file():
-                if hashlib.sha256(package.read_bytes()).hexdigest() != "760ccc428643df9a1699bc924e467aa809ce028fd1e3ef62f7399e06bccf4979":
+                if hashlib.sha256(package.read_bytes()).hexdigest() != "0e5bc4a4bce8df5978dea1a6801f6553377c5d7029e8a9abe75002ae2dd07a1b":
                     return "합팩 ZIP이 변경되었거나 손상되었습니다. 원본을 다시 받아 주세요."
                 with tempfile.TemporaryDirectory(dir=folder) as tmp:
                     with zipfile.ZipFile(package) as archive:

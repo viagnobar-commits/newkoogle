@@ -59,7 +59,7 @@ def main() -> int:
     print("[SOURCE CHECK]")
     if not deps.preflight_sources():
         return 1
-    print("[OK] All nine original source files present and parseable.")
+    print("[OK] All required source files present and parseable.")
     if not (BASE / "tv_m2" / "server.py").is_file():
         print("[NOTE] Smart TV payload tv_m2/server.py is absent. M2 will not be available.")
     ports = deps.busy_ports()
