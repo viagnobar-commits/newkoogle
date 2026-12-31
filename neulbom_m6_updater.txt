@@ -22,7 +22,7 @@ import neulbom_core as core
 import neulbom_updates as updates
 import neulbom_rates as rates
 
-M6_VERSION = "40.2"
+M6_VERSION = "40.3"
 DEFAULT_PORT = core.PORTS["m6"]
 SERVER_REF = {"server": None}
 
@@ -94,6 +94,7 @@ HTML_M6 = f"""<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>
 <div class="panel"><strong>공식 자료 · 서명 설정 · 도움말</strong>
 <button class="primary" id="check-news" onclick="checkNews(true)">전체 확인</button>
 <a href="https://github.com/viagnobar-commits/newkoogle/releases/latest" target="_blank" rel="noopener noreferrer" title="Windows ZIP과 검증용 SHA256SUMS.txt를 확인합니다">정식 버전 다운로드</a> · <a href="https://github.com/viagnobar-commits/newkoogle/releases" target="_blank" rel="noopener noreferrer">이전 버전</a>
+<p>2027년 수가 적용 여부는 아래 수가표 상태를 확인하세요. 자료 조회만으로 금액이 적용되지는 않습니다. <a href="https://github.com/viagnobar-commits/newkoogle/tree/neulbom-win64-40.3" target="_blank" rel="noopener">늘봄 40.3 시험판</a></p>
 <p>모듈 7 · 합팩 4.3 / Godot 4.8 · 시작 시 게임 파일 자동 점검 및 복구 · <a href="https://github.com/viagnobar-commits/newkoogle/actions/workflows/neulbom.yml" target="_blank" rel="noopener">내장판 빌드 확인</a></p>
 <p id="news-summary"></p>
 <div style="overflow:auto"><table><thead><tr><th>공식 자료</th><th>최근 성공</th><th>상태</th><th>최근 변경 감지</th></tr></thead><tbody id="news-rows"></tbody></table></div>
@@ -135,13 +136,13 @@ async function checkNews(run=false){{
  for(const v of [row.success||'-',(row.result||'대기')+(row.token&&row.token.length<50?' · '+row.token:''),row.changed||'-'])tr.insertCell().textContent=v;
  }}
  document.getElementById('news-history').textContent=(s.history||[]).join('\\n');
- if(d.started)setTimeout(()=>checkNews(),1000);
+ if(d.started){{setTimeout(()=>checkNews(),1000);for(const ms of [1000,5000,15000])setTimeout(()=>rateCheck(false),ms);}}
  }}catch(e){{summary.textContent=e.message;btn.disabled=false;}}
 }}
 checkNews();setInterval(()=>checkNews(),10000);
 async function rateCheck(manual=true){{const out=document.getElementById('rstate');try{{
 const s=(await apiJson('/api/m6/rates',manual?{{method:'POST',headers:{{'Content-Type':'application/json'}},body:'{{}}'}}:{{}})).rates;
-out.textContent=[s.message||'첫 조회 대기','마지막 성공 '+(s.success||'없음')+' · 버전 '+(s.revision||0),s.law,s.notice,s.audit,...(s.tables||[]).map(t=>t.start+' '+t.notice+' '+t.source+' '+JSON.stringify(t.references||{{}}))].filter(Boolean).join('\\n');
+out.textContent=[s.coverage?.message,s.verifier,s.message||'첫 조회 대기','마지막 조회 '+(s.checked||'없음')+' · 마지막 서명본 확인 '+(s.revision&&s.success?s.success:'없음')+' · 버전 '+(s.revision||0),s.law,s.notice,s.audit,...(s.tables||[]).map(t=>t.start+' '+t.notice+' '+t.source+' '+JSON.stringify(t.references||{{}}))].filter(Boolean).join('\\n');
 }}catch(e){{out.textContent=e.message;}}}}
 rateCheck(false);setInterval(()=>rateCheck(false),60000);
 async function load(){{const d=await apiJson('/api/m6/state');const p=d.policy;document.getElementById('pol-info').textContent=`마지막 업데이트: ${{p.last_update_str}} | 주간(7일) 잔여: ${{p.weekly_remaining_days}}일 | 월간(30일) 잔여: ${{p.monthly_remaining_days}}일`;document.getElementById('hist-box').innerHTML=(p.history||[]).map(h=>`<div style="padding:4px 0;border-bottom:1px solid var(--line)">[${{h.ts}}] <b>${{h.ver}}</b> — ${{h.note}}</div>`).join('');}}

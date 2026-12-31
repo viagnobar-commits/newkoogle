@@ -135,8 +135,28 @@ def download(url):
         require(len(block)<=2000000,"크기 초과")
         return block
 
+def coverage(service_date=None):
+    try:
+        date,row=select(service_date=service_date)
+        if row is None:
+            return dict(verified=False, message="2026년 내장 예시 · 실제 청구에 사용할 수 없습니다.")
+        return dict(verified=True,message=f"{date.year}년 검증 수가표 적용 · {row['notice']} · 시행 {row['start']}",source=row["source"])
+    except ImportError:
+        msg="서명 검증에 필요한 cryptography가 없습니다. 계산 중단"
+    except ValueError as err:
+        msg=str(err)
+    except Exception:
+        msg="수가표 검증 실패 · 계산 중단"
+    return dict(verified=False,message=msg)
+
 def status():
     st=core.read_json_safe(ROOT/"status.json",{})
+    st["coverage"]=coverage()
+    try:
+        from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
+        st["verifier"]="서명 검증 라이브러리 사용 가능"
+    except (ImportError,OSError):
+        st["verifier"]="cryptography 미설치 또는 로드 실패 · 신규 서명 수가표 적용 불가"
     try:
         data=current() or {}
         st.update(revision=data.get("revision",0),tables=[{k:r.get(k) for k in ("start","notice","source","references")} for r in data.get("tables",[])])
@@ -159,7 +179,11 @@ def refresh(force=False):
                     trusted=core.publisher_key("rates",ROOT/"publisher.pub") or download(FEED.rsplit("/",1)[0]+"/publisher.pub").decode("ascii").strip()
                     require(incoming["key"]==trusted,"등록 발행 키 불일치")
                 st["message"]=install(incoming)
-                st["success"]=d
+                st["lookup"]=d
+                if incoming=={"status":"pending"}:
+                    st.pop("success",None)
+                else:
+                    st["success"]=d
             except Exception as e:
                 st["message"]="업데이트 실패 · 기존 자료 유지 · "+("cryptography 설치 필요" if isinstance(e, ImportError) else type(e).__name__)
             st["checked"]=d
