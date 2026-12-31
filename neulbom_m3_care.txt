@@ -7,7 +7,7 @@
   * 중증(1·2등급) 가산(방문요양 시간당 2,000원·일 최대 6,000원 / 방문목욕 1인 3,000원·2인 6,000원)
   * 시행일과 서명을 확인한 수가표만 사용
 - 고시 제2025-209호 2026년 개편 평가지표 4개 영역 26개 지표 · 부분점수 폐지(0점위험 필터) · 면담 표본 인원 계산
-- 2026 반기(5종)·분기(2종)·연간/격년 의무일정 알림 & 완료체크 · 5단계 법정서식 날짜 & 0점 연동 사슬 검사
+- 2026년 예시 일정 · 2027년 기준 미검증 · 반기(5종)·분기(2종)·연간/격년 의무일정 알림 & 완료체크 · 5단계 법정서식 날짜 & 0점 연동 사슬 검사
 - 로컬 수급자/직원 관리 · 요양보호사 처우개선(선임수당·장기근속장려금·취약지역) & 보수교육 격년제 · 5년 보존 · 종결 1년 폐기 · 10년 감사 이력 · 긴급 대직 매칭 · 자연어 창
 ================================================================================
 """
@@ -20,12 +20,12 @@ import threading
 import time
 from datetime import datetime, timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import urlsplit
+from urllib.parse import urlsplit, parse_qs
 
 import neulbom_core as core
 import neulbom_rates as rates
 
-M3_VERSION = "40.2"
+M3_VERSION = "40.3"
 DEFAULT_PORT = core.PORTS["m3"]
 DB_PATH = core.BASE_DIR / "neulbom_m3_care.sqlite3"
 LOCK = threading.Lock()
@@ -389,7 +389,7 @@ def validate_legal_dates(
     return {
         "ok": ok,
         "issues": issues,
-        "message": "✅ 5단계 법정서식 날짜 및 2026 연동 사슬 검증 통과" if ok else "⚠️ " + " / ".join(issues),
+        "message": "예시 날짜·입력 항목 점검 통과 · 법정 적합성은 별도 확인" if ok else "⚠️ " + " / ".join(issues),
     }
 
 
@@ -685,6 +685,8 @@ HTML_M3 = f"""<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>
 <div id="t-calc" class="tab-pane">
 <div class="grid-2">
 <div class="panel"><strong>🧮 제공일별 장기요양 수가 · 월 한도액 · 중증가산 계산기</strong>
+<p id="rate-coverage" role="status">제공일 기준 수가 확인 중</p>
+<p>모듈 6 → 전체 확인에서 수가표와 검증 환경을 확인하세요. <a href="{rates.LAW}" target="_blank" rel="noopener">공식 고시 보기</a></p>
 <div class="row" style="margin:8px 0">
 <label>제공일 <input type="date" id="c-date" required></label>
 <select id="c-grade"><option>1등급</option><option>2등급</option><option>3등급</option><option selected>4등급</option><option>5등급</option><option>인지지원등급</option></select>
@@ -701,7 +703,7 @@ HTML_M3 = f"""<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>
 <div id="fee-out" class="badge" style="display:block;line-height:1.6">계산 대기 중</div>
 <div style="font-size:11.5px;color:var(--muted);margin-top:6px">※ 실전 청구 및 RFID 태그 전송은 공단 스마트장기요양 전산과 병행하세요.</div></div>
 
-<div class="panel"><strong>📋 5단계 법정서식 날짜 & 2026년 0점 연동 사슬 검사</strong>
+<div class="panel"><p>2027년 법정서식 적합성은 미검증입니다. 아래 항목은 2026년 예시의 날짜 순서만 점검합니다.</p><strong>📋 5단계 법정서식 날짜 & 2026년 0점 연동 사슬 검사</strong>
 <div class="row" style="margin:8px 0">
 <label class="badge">욕구사정 <input id="d-1" type="date" value="2026-12-01"></label>
 <label class="badge">계획작성 <input id="d-2" type="date" value="2026-12-02"></label>
@@ -719,7 +721,7 @@ HTML_M3 = f"""<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>
 <div id="t-eval" class="tab-pane" hidden>
 <div class="panel">
 <div class="row" style="justify-content:space-between;margin-bottom:8px">
-<div class="row"><strong>🏅 고시 제2025-209호 · 2026 방문요양 4개 영역 26개 평가지표 (부분점수 폐지)</strong>
+<div class="row"><strong>🏅 2026년 연습용 지표 · 2027년 평가 기준 미검증</strong>
 <label class="badge"><input id="flt-zero" type="checkbox" onchange="renderEval()"> ⚠️ 0점위험만 보기</label></div>
 <div class="row">
 <label class="badge">종사자 수 <input id="meta-staff" type="number" value="12" min="1" style="width:60px"></label>
@@ -730,7 +732,7 @@ HTML_M3 = f"""<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>
 </div></div>
 
 <div id="t-sched" class="tab-pane" hidden>
-<div class="panel"><strong>📅 2026 반기(5종) · 분기(2종) · 연간/격년(2종) 의무 일정 알림 및 완료 체크</strong>
+<div class="panel"><strong>📅 2026년 예시 일정 · 2027년 기준 미검증 · 반기(5종) · 분기(2종) · 연간/격년(2종) 의무 일정 알림 및 완료 체크</strong>
 <table style="margin-top:8px"><tr><th>코드</th><th>주기</th><th>의무 항목</th><th>상태</th><th>완료일</th><th>처리</th></tr><tbody id="sched-rows"></tbody></table>
 </div></div>
 
@@ -802,7 +804,23 @@ function renderStaff(){{
   document.getElementById('audit-box').innerHTML='<table><tr><th>시각</th><th>행동</th><th>상세(비식별)</th></tr>'+(STATE.audit_logs||[]).map(a=>`<tr><td>${{esc(a.created_at)}}</td><td>${{esc(a.action)}}</td><td>${{esc(a.detail)}}</td></tr>`).join('')+'</table>';
 }}
 document.getElementById('c-date').value=new Date(Date.now()+32400000).toISOString().slice(0,10);
-async function calcFee(){{try{{if(!document.getElementById('c-date').value)throw Error('제공일을 입력하세요.');const d=await apiJson('/api/m3/calc',{{method:'POST',headers:hdr(),body:JSON.stringify({{service_date:document.getElementById('c-date').value,grade:document.getElementById('c-grade').value,service_type:document.getElementById('c-svc').value,minutes:Number(document.getElementById('c-min').value),sessions:Number(document.getElementById('c-cnt').value),copay_type:document.getElementById('c-rate').value,extra_rate_pct:Number(document.getElementById('c-ext').value||0),severe_add:document.getElementById('c-sev').checked,bath_workers:Number(document.getElementById('c-bw').value||2)}})}});const sevTxt=d.severe_unit_add>0?`중증가산 회당 ${{Number(d.severe_unit_add).toLocaleString()}}원(총 ${{Number(d.severe_total||0).toLocaleString()}}원·한도제외·본인부담 0원)`:'중증가산 0원';document.getElementById('fee-out').textContent=`[${{d.year}}년 · ${{d.grade}} · ${{d.service}} ${{d.sessions}}회] 월한도 ${{d.monthly_limit.toLocaleString()}}원 | 총수가 ${{d.total_fee.toLocaleString()}}원(${{sevTxt}}) | 공단 ${{d.nhis_pay.toLocaleString()}}원 | 본인부담 ${{d.copay.toLocaleString()}}원 (초과 ${{d.excess.toLocaleString()}}원)`+' · 적용 부담률 '+d.copay_percent+'%'+(d.note?' | '+d.note:'');}}catch(e){{document.getElementById('fee-out').textContent=e.message;}}}}
+const serviceDay=document.getElementById('c-date');
+let serial=0;
+async function showCoverage(){{
+ const date=serviceDay.value, out=document.getElementById('rate-coverage');
+ const token=++serial;
+ document.getElementById('fee-out').textContent='';
+ out.textContent='제공일 확인 중';
+ if(!date){{out.textContent='제공일을 입력하세요.';return;}}
+ try{{
+  const d=await apiJson('/api/m3/rate-status?day='+encodeURIComponent(date));
+  if(token===serial)out.textContent=d.rate.message;
+ }}catch(e){{if(token===serial)out.textContent='수가표 확인 실패 · 모듈 6에서 확인하세요.';}}
+}}
+serviceDay.addEventListener('change',showCoverage);
+window.addEventListener('focus',()=>{{if(document.getElementById('fee-out').textContent==='')showCoverage();}});
+showCoverage();
+async function calcFee(){{const requested=serviceDay.value;try{{if(!document.getElementById('c-date').value)throw Error('제공일을 입력하세요.');const d=await apiJson('/api/m3/calc',{{method:'POST',headers:hdr(),body:JSON.stringify({{service_date:document.getElementById('c-date').value,grade:document.getElementById('c-grade').value,service_type:document.getElementById('c-svc').value,minutes:Number(document.getElementById('c-min').value),sessions:Number(document.getElementById('c-cnt').value),copay_type:document.getElementById('c-rate').value,extra_rate_pct:Number(document.getElementById('c-ext').value||0),severe_add:document.getElementById('c-sev').checked,bath_workers:Number(document.getElementById('c-bw').value||2)}})}});if(requested!==serviceDay.value)return;const sevTxt=d.severe_unit_add>0?`중증가산 회당 ${{Number(d.severe_unit_add).toLocaleString()}}원(총 ${{Number(d.severe_total||0).toLocaleString()}}원·한도제외·본인부담 0원)`:'중증가산 0원';document.getElementById('fee-out').textContent=`[${{d.year}}년 · ${{d.grade}} · ${{d.service}} ${{d.sessions}}회] 월한도 ${{d.monthly_limit.toLocaleString()}}원 | 총수가 ${{d.total_fee.toLocaleString()}}원(${{sevTxt}}) | 공단 ${{d.nhis_pay.toLocaleString()}}원 | 본인부담 ${{d.copay.toLocaleString()}}원 (초과 ${{d.excess.toLocaleString()}}원)`+' · 적용 부담률 '+d.copay_percent+'%'+(d.note?' | '+d.note:'');}}catch(e){{if(requested===serviceDay.value)document.getElementById('fee-out').textContent=e.message;}}}}
 async function chkDate(){{const d=await apiJson('/api/m3/check_dates',{{method:'POST',headers:hdr(),body:JSON.stringify({{assess:document.getElementById('d-1').value,plan:document.getElementById('d-2').value,confirm:document.getElementById('d-3').value,notify:document.getElementById('d-4').value,start:document.getElementById('d-5').value,nar:document.getElementById('chk-nar').checked,cist:document.getElementById('chk-cist').checked,chg:document.getElementById('chk-chg').checked}})}});document.getElementById('date-out').textContent=d.message;toast(d.message);loadState();}}
 async function updEval(no,st){{const d=await apiJson('/api/m3/eval_update',{{method:'POST',headers:hdr(),body:JSON.stringify({{no,status:st}})}});toast(d.message);loadState();}}
 async function togSched(code){{const d=await apiJson('/api/m3/sched_toggle',{{method:'POST',headers:hdr(),body:JSON.stringify({{code}})}});toast(d.message);loadState();}}
@@ -848,11 +866,14 @@ class M3Handler(BaseHTTPRequestHandler):
         if p == "/":
             page = core.inject_help_and_tip(HTML_M3, "모듈 3 · 재가요양센터 제공일별 통합관리", [
                 "제공일을 선택하세요. 미확정 연도 계산은 차단됩니다.",
-                "고시 제2025-209호 26개 평가지표(0점위험 필터), 반기·분기·연간/격년 의무일정, 5단계 법정서식 날짜 검증을 지원합니다.",
+                "평가·일정·서식은 2026년 예시입니다. 2027년 지표와 서식 변경 여부는 공식 자료에서 확인하세요.",
                 "요양보호사 처우개선(선임수당·장기근속장려금·취약지역)과 격년제 보수교육 대상 판별을 함께 제공합니다.",
                 "수급자 종결 1년 후 폐기예정일 자동 산출, 10년 감사 이력 보관, 긴급 대직 매칭 및 자연어 명령창을 지원합니다.",
             ])
             return self._reply(200, page, "text/html")
+        if p == "/api/m3/rate-status":
+            day=parse_qs(urlsplit(self.path).query).get("day",[""])[0]
+            return self._json(200, {"ok":True,"rate":rates.coverage(day or None)})
         if p == "/api/m3/state":
             return self._json(200, get_care_state())
         return self._json(404, {"ok": False, "error": "경로 없음"})

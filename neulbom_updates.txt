@@ -23,7 +23,7 @@ SOURCES = {
 }
 DEFAULTS={"hub":3,"m1":5,"m2":[],"m4":[],"m5":[],"m6":7}
 LOCK=threading.Lock()
-CLIENT_VERSION="40.2"
+CLIENT_VERSION="40.3"
 RELEASE_API="https://api.github.com/repos/viagnobar-commits/newkoogle/releases/latest"
 
 def windows_release():

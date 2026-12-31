@@ -17,7 +17,7 @@ import neulbom_m7_games as games
 import neulbom_updates as updates
 import neulbom_launcher as launcher
 
-HUB_VERSION = "40.2"
+HUB_VERSION = "40.3"
 DEFAULT_PORT = core.PORTS["hub"]
 STATE_PATH = core.BASE_DIR / "neulbom_hub_state.json"
 LOCK = threading.Lock()
