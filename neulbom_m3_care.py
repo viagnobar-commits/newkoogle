@@ -685,6 +685,7 @@ HTML_M3 = f"""<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>
 <div id="t-calc" class="tab-pane">
 <div class="grid-2">
 <div class="panel"><strong>🧮 제공일별 장기요양 수가 · 월 한도액 · 중증가산 계산기</strong>
+<details><summary>2027년 발표 자료 · 1·2등급 월 한도액과 보험료율</summary><p>2027년 보건복지부 발표 참고값 · 재가급여 월 한도액 1등급 2,891,400원, 2등급 2,682,300원. 장기요양보험료율은 소득 대비 0.9994%, 건강보험료 대비 13.90%입니다. 보험료율은 서비스 본인부담률과 다릅니다.</p><p>참고용이며 아래 계산에 자동 적용되지 않습니다. <a href="https://www.mohw.go.kr/board.es?act=view&amp;bid=0027&amp;list_no=1492396&amp;mid=a10503000000" target="_blank" rel="noopener">보건복지부 발표 원문</a></p></details>
 <p id="rate-coverage" role="status">제공일 기준 수가 확인 중</p>
 <p>모듈 6 → 전체 확인에서 수가표와 검증 환경을 확인하세요. <a href="{rates.LAW}" target="_blank" rel="noopener">공식 고시 보기</a></p>
 <div class="row" style="margin:8px 0">

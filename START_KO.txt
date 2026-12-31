@@ -3,6 +3,9 @@
 [Windows ZIP 다운로드](https://github.com/viagnobar-commits/newkoogle/archive/refs/heads/neulbom-win64-40.3.zip) · [사용 안내](https://viagnobar-commits.github.io/newkoogle/)
 
 ## 2027년 요양 기준 안내
+2027년 보건복지부 발표 참고값 · 재가급여 월 한도액 1등급 2,891,400원, 2등급 2,682,300원. 장기요양보험료율은 소득 대비 0.9994%, 건강보험료 대비 13.90%입니다. 보험료율은 서비스 본인부담률과 다릅니다. [발표 원문](https://www.mohw.go.kr/board.es?act=view&bid=0027&list_no=1492396&mid=a10503000000)
+
+참고값은 청구 계산에 쓰지 않습니다.
 이 버전에는 2027년 확정 수가표가 들어 있지 않습니다. 실제 청구·정산에 사용하지 마세요.
 모듈 3에서 제공일을 고르면 검증표 적용 여부를 표시합니다. 2026년 내장값과 평가·일정·서식은 예시입니다.
 모듈 6의 전체 확인은 수가표 조회와 서명 검증 여부를 구분합니다. 이 휴대용 빌드에는 신규 서명 자료 적용에 필요한 cryptography가 없습니다.
