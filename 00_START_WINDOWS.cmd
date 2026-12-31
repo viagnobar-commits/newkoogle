@@ -1,2 +1,2 @@
 @echo off
-call "%~dp0NK_START.cmd" 
+call "%~dp0NK_START.cmd" --embedded
