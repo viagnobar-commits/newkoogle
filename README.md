@@ -1,3 +1,17 @@
+# 늘봄 v40.3 공개 시험판
+
+**[Windows 64비트 다운로드](https://github.com/viagnobar-commits/newkoogle/archive/refs/heads/neulbom-win64-40.3.zip)** · [사용 설명서](https://viagnobar-commits.github.io/newkoogle/) · [배포 파일](https://github.com/viagnobar-commits/newkoogle/tree/neulbom-win64-40.3)
+
+ZIP을 모두 풀고 Neulbom.exe를 실행하세요. Python 3.14 포함, 게시자 서명 없음, Windows 실기기 검증 전입니다. 모듈 7은 최초 이용 시 Godot 4.8 다운로드가 필요할 수 있습니다.
+
+**2027년 검증 수가표 미포함** · 요양 관리의 금액과 서식은 연습용입니다. 실제 청구 또는 정산에 사용하지 마세요. 현재 시험판은 제공일별 적용 여부를 표시합니다. cryptography 미포함으로 신규 서명 자료 적용에는 별도 환경이 필요합니다.
+
+main의 기존 프로그램 코드는 이전 버전입니다. 위의 전용 배포 링크를 이용하세요.
+
+---
+
+## 이전 버전 안내
+
 # NEW KOOGLE v40.1
 
 [뉴 쿠글 공식 홈페이지와 사용 설명서](https://viagnobar-commits.github.io/newkoogle/)
