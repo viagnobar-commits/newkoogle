@@ -50,4 +50,9 @@ jobs:
           name: windows404
       - env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create neulbom-v40.4 Neulbom_40.4_Win64.zip SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "늘봄 40.4 Windows x64" --notes "ZIP 전체를 새 폴더에 풀고 Neulbom.exe를 실행하세요. Godot 첫 설치에는 인터넷이 필요합니다. 2027년 확정 수가표는 포함하지 않습니다."
+        run: |
+          if gh release view neulbom-v40.4 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Existing 40.4 release preserved. This run verifies the branch only."
+            exit 0
+          fi
+          gh release create neulbom-v40.4 Neulbom_40.4_Win64.zip SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "늘봄 40.4 Windows x64" --notes "ZIP 전체를 새 폴더에 풀고 Neulbom.exe를 실행하세요. Godot 첫 설치에는 인터넷이 필요합니다. 2027년 확정 수가표는 포함하지 않습니다."
