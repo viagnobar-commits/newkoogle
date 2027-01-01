@@ -1,6 +1,14 @@
-# 늘봄 v40.3 · Windows x64 공개 시험판
+늘봄 40.4 공개판 · 모듈 7 합팩 4.4
+새 폴더에 풀고 Neulbom.exe 실행 → 모듈 7 → 그림 보드 퍼즐 → 그림책
+Godot 4.8이 없으면 처음 한 번 엔진 다운로드가 필요합니다.
+기존 3장과 새 그림 100장 기본 제공. 모듈 6 그림책에서 받기를 누르면 900장이 추가됩니다.
+오프라인 설치는 Neulbom_Art_900.zip의 games7 폴더를 Neulbom.exe 옆에 합치세요.
+내 사진과 기록은 현재 Windows 사용자에 저장됩니다. 공용 환경에서 사진 등록을 피하세요.
+모듈 3 여가 활동에서 허브로 연결됩니다. 게임에는 요양기록을 보내지 않습니다.
 
-[Windows ZIP 다운로드](https://github.com/viagnobar-commits/newkoogle/archive/refs/heads/neulbom-win64-40.3.zip) · [사용 안내](https://viagnobar-commits.github.io/newkoogle/)
+# 늘봄 v40.4 · Windows x64 공개판
+
+[40.4판 다운로드](https://github.com/viagnobar-commits/newkoogle/archive/refs/heads/neulbom-win64-40.4.zip) · [사용 안내](https://viagnobar-commits.github.io/newkoogle/neulbom/)
 
 ## 2027년 요양 기준 안내
 2027년 보건복지부 발표 참고값 · 재가급여 월 한도액 1등급 2,891,400원, 2등급 2,682,300원. 장기요양보험료율은 소득 대비 0.9994%, 건강보험료 대비 13.90%입니다. 보험료율은 서비스 본인부담률과 다릅니다. [발표 원문](https://www.mohw.go.kr/board.es?act=view&bid=0027&list_no=1492396&mid=a10503000000)

@@ -37,7 +37,7 @@ def allowed(request):
 
 
 VERSION = "4.8"
-PACK = "4.3"
+PACK = "4.4"
 def runtime(base):
     folder = Path(base).resolve() / "games7"
     name = "HapPack.exe" if os.name == "nt" else "HapPack.x86_64"
@@ -68,7 +68,7 @@ def runtime(base):
 def start(base, download=False):
     global _child
     folder = Path(base) / "games7"
-    project = folder / "happack_6in1_godot4"
+    project = folder / "happack_10in1_v44"
     with _lock:
         if _child is not None and _child.poll() is None:
             return "합팩이 이미 열려 있습니다."
@@ -81,9 +81,9 @@ def start(base, download=False):
         elif (folder / "HapPack.exe").is_file() and os.name == "nt":
             cmd = [str(folder / "HapPack.exe")]
         else:
-            package = folder / "HapPack_10in1_v4.3_SAM.zip"
+            package = folder / "HapPack_10in1_v4.4_SAM.zip"
             if not project.exists() and package.is_file():
-                if hashlib.sha256(package.read_bytes()).hexdigest() != "0e5bc4a4bce8df5978dea1a6801f6553377c5d7029e8a9abe75002ae2dd07a1b":
+                if hashlib.sha256(package.read_bytes()).hexdigest() != "41e1a9fcac6c0e6d0569ac8274a78e0475bd3876ac5817194ea01ef594678bfc":
                     return "합팩 ZIP이 변경되었거나 손상되었습니다. 원본을 다시 받아 주세요."
                 with tempfile.TemporaryDirectory(dir=folder) as tmp:
                     with zipfile.ZipFile(package) as archive:
@@ -109,7 +109,7 @@ def start(base, download=False):
             cmd = [engine, "--path", str(project)]
             if not (project / ".godot" / "imported").is_dir():
                 subprocess.run(cmd + ["--headless", "--import"], check=True, timeout=120)
-        _child = subprocess.Popen(cmd, cwd=exe.parent if exe else folder)
+        _child = subprocess.Popen(cmd, cwd=exe.parent if exe else folder, env={**os.environ,"NEULBOM_ART":str((folder/"art").resolve())})
         try:
             _child.wait(timeout=0.4)
             return "합팩이 바로 종료되었습니다. Godot 4.8에서 프로젝트를 확인하세요."

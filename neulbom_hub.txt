@@ -17,7 +17,7 @@ import neulbom_m7_games as games
 import neulbom_updates as updates
 import neulbom_launcher as launcher
 
-HUB_VERSION = "40.3"
+HUB_VERSION = "40.4"
 DEFAULT_PORT = core.PORTS["hub"]
 STATE_PATH = core.BASE_DIR / "neulbom_hub_state.json"
 LOCK = threading.Lock()
@@ -220,6 +220,11 @@ async function playGames(btn){{
     }}
   }}catch(e){{info.textContent=e.message;}}finally{{btn.disabled=false;loadState();}}
 }}
+window.addEventListener('message',e=>{{
+ if(e.origin===location.protocol+'//'+location.hostname+':8893' && e.source===document.getElementById('mod-frame').contentWindow && e.data==='neulbom-puzzle'){{
+ showHome();playGames(document.querySelector('#hub-home button[onclick="playGames(this)"]'));
+ }}
+}});
 async function startAll(){{
  try{{
   const r=await fetch('/api/hub/start_all',{{method:'POST',headers:{{'Content-Type':'application/json','X-Neulbom':'games'}},body:'{{}}'}});

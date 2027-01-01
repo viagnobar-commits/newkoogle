@@ -25,7 +25,7 @@ from urllib.parse import urlsplit, parse_qs
 import neulbom_core as core
 import neulbom_rates as rates
 
-M3_VERSION = "40.3"
+M3_VERSION = "40.4"
 DEFAULT_PORT = core.PORTS["m3"]
 DB_PATH = core.BASE_DIR / "neulbom_m3_care.sqlite3"
 LOCK = threading.Lock()
@@ -667,7 +667,10 @@ HTML_M3 = f"""<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>
 .tab{{background:#162238;color:#cbd5e1;border:1px solid #2c3e5e;border-radius:8px;padding:7px 12px;cursor:pointer;font-size:13px}}
 .tab.active{{background:#2563eb;color:#fff;border-color:#3b82f6;font-weight:700}}
 .pill-ok{{color:#4ade80;font-weight:700}} .pill-warn{{color:#f87171;font-weight:700}}
-</style></head><body><div class="wrap">
+</style></head><body><div class="wrap"><details class="panel"><summary>여가 활동 · 큰 그림 맞추기</summary>
+<p>모듈 7 → 그림 보드 퍼즐 → 그림책 → 추억의 고향 → 큰 조각 → 시작 순으로 선택하세요. 막히면 셈에게 도움을 요청하세요.</p>
+<p>요양기록은 게임에 전달하지 않습니다. 공용 기기에서는 기본 그림을 사용하세요. 게임 기록과 내 사진은 같은 사용자 계정에 남습니다.</p>
+<button type="button" onclick="if(window.parent!==window)window.parent.postMessage('neulbom-puzzle',location.protocol+'//'+location.hostname+':8890');else window.open(location.protocol+'//'+location.hostname+':8890/','_blank','noopener')">늘봄 허브에서 게임 열기</button></details>
 <div class="topbar"><div class="row"><strong>🏥 늘봄 · 모듈 3 재가요양센터 제공일별 통합관리 (v{M3_VERSION})</strong>
 <span class="badge" style="color:#4ade80">로컬 SQLite 전용 · 개인정보 외부전송 차단</span>
 <span id="top-score" class="badge">예상점수: -</span>

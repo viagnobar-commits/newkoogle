@@ -22,7 +22,7 @@ import neulbom_core as core
 import neulbom_updates as updates
 import neulbom_rates as rates
 
-M6_VERSION = "40.3"
+M6_VERSION = "40.4"
 DEFAULT_PORT = core.PORTS["m6"]
 SERVER_REF = {"server": None}
 
@@ -85,17 +85,38 @@ def rollback_module(filename: str) -> dict:
     return {"ok": True, "message": f"{fname} 및 .txt 사본을 직전 백업으로 롤백했습니다."}
 
 
+import hashlib
+ART_HASHES=["7825aca0588caad65521c19188e4207e9d5f68327d83bf9ab08a445b9f616bf4", "93856f7fba4ae6a35d4110e3da357ae078b29216e9adc40b635bd6201cf423a1", "a1e9857a7777932a9127acab1cb71ed5a1d94fab81dcc796458ce45ecf11febd", "7d61368178bb1827f3f27b24ddc16ed5f7912a5e1bc9467e9af5e1a2a552fc50", "2706603a535452fe487ef210c9a444ef108b9860f38e08b98ed5a99d3cdd23db", "49e55b2b8700649408baa66fbb6d7af3a3a91a64e8468972a3f4375a3c9da44f", "ff0fa3fce0b6f3043e69e584b15b693a9c7937ac770dc3ad7502b777f1fcbfc2", "cc555d931c1a61301edda44f1c5a2430b6978af8faf7bd869d1c358b5ac919c4", "493b18f4334a425b7b03262da2552d71ead0e64de400761aa6715f70efdda543", "3e292ae261db86ee73b7155b8bc6e1aa4746dd83f48f0fdc6f82f6fa51553ae7", "7c5f98e10ded972cd65299f36152136af18fe75058b9a32060f2d226942f5a0b", "fec09fce58fa10116b0d29e5165ce35ac936298d92b4c5b7f734788920d54bcd", "f05940d7c28a22bec0c809d368ce92d6e8cfd0fd7e599f64466b7fff29876d83", "34b9c355e5b984609a82e1313be4e485734d8a40b71628ee340bb06863245e43", "8a0d8938913ba0ff558d6554b6c753ef9f75765e0229910a8493ca071ccbb9ea", "b4dccc807349fcc85e66188eafa6185d185c41bc9d9aa4038312b7043ab15912", "076f6cc8d18789d4b153e2fd3a95ebd29618f0a345743302cc4f70f6c1bf220a", "7e9969ba54fcfc1c28068f8a255eaed40141981f415466c7bcea8e1bdca089ce"]
+def pictures(n=None):
+    target=core.BASE_DIR/'games7'/'art'
+    if n is not None:
+        if type(n)!=int or not 1<=n<=18:
+            raise ValueError('그림 번호 오류')
+        raw=rates.download(f'https://raw.githubusercontent.com/viagnobar-commits/newkoogle/neulbom-art-1/p{n:02d}.txt')
+        if hashlib.sha256(raw).hexdigest()!=ART_HASHES[n-1]:
+            raise ValueError('그림 검사 실패')
+        core.atomic_write_bytes(target/f'p{n:02d}.txt',raw)
+    packs=[]
+    for i,digest in enumerate(ART_HASHES,1):
+        path=target/f'p{i:02d}.txt'
+        if path.is_file() and path.stat().st_size<=2000000 and hashlib.sha256(path.read_bytes()).hexdigest()==digest:
+            packs.append(i)
+    return dict(ok=True,packs=packs)
+
 HTML_M6 = f"""<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>늘봄 · 모듈 6 업데이트</title>
 <style>{core.COMMON_CSS}</style></head><body><div class="wrap">
 <div class="topbar"><div class="row"><strong>🔄 늘봄 · 모듈 6 전체 모듈 업데이트 (v{M6_VERSION})</strong></div>
 <div class="row"><button type="button" class="primary" onclick="exportTxt()">📄 전 모듈 .TXT 일괄 생성</button>
 <button type="button" onclick="document.getElementById('help-modal').hidden=false">📘 도우미(F1)</button>
 <label class="badge"><input id="tip-enabled" type="checkbox" checked> 풍선도움말</label></div></div>
-<div class="panel"><strong>공식 자료 · 서명 설정 · 도움말</strong>
+<div class="panel"><strong>모듈 7 · 그림책</strong> 기본 100장과 추가 18묶음(각 50장)
+<select id="artpick" aria-label="그림 묶음"><option value="0">누락된 묶음 모두</option></select>
+<button id="artbtn" type="button" onclick="artLoad(true)" title="선택한 묶음을 내려받고 검사한 후 저장합니다.">받기</button>
+<p id="artmsg" role="status"></p></div><div class="panel"><strong>공식 자료 · 서명 설정 · 도움말</strong>
 <button class="primary" id="check-news" onclick="checkNews(true)">전체 확인</button>
-<a href="https://github.com/viagnobar-commits/newkoogle/releases/latest" target="_blank" rel="noopener noreferrer" title="Windows ZIP과 검증용 SHA256SUMS.txt를 확인합니다">정식 버전 다운로드</a> · <a href="https://github.com/viagnobar-commits/newkoogle/releases" target="_blank" rel="noopener noreferrer">이전 버전</a>
-<p>2027년 수가 적용 여부는 아래 수가표 상태를 확인하세요. 자료 조회만으로 금액이 적용되지는 않습니다. <a href="https://github.com/viagnobar-commits/newkoogle/tree/neulbom-win64-40.3" target="_blank" rel="noopener">늘봄 40.3 시험판</a></p>
-<p>모듈 7 · 합팩 4.3 / Godot 4.8 · 시작 시 게임 파일 자동 점검 및 복구 · <a href="https://github.com/viagnobar-commits/newkoogle/actions/workflows/neulbom.yml" target="_blank" rel="noopener">내장판 빌드 확인</a></p>
+<a href="https://github.com/viagnobar-commits/newkoogle/archive/refs/heads/neulbom-win64-40.4.zip" target="_blank" rel="noopener noreferrer" title="Windows ZIP과 검증용 SHA256SUMS.txt를 확인합니다">40.4 ZIP 다운로드</a> · <a href="https://github.com/viagnobar-commits/newkoogle/releases" target="_blank" rel="noopener noreferrer">이전 버전</a>
+<p>2027년 수가 적용 여부는 아래 수가표 상태를 확인하세요. 자료 조회만으로 금액이 적용되지는 않습니다. <a href="https://github.com/viagnobar-commits/newkoogle/tree/neulbom-win64-40.4" target="_blank" rel="noopener">늘봄 40.4</a></p>
+<p>모듈 7 · 합팩 4.4 / Godot 4.8 · 시작 시 게임 파일 자동 점검 및 복구 · <a href="https://github.com/viagnobar-commits/newkoogle/actions/workflows/windows404.yml" target="_blank" rel="noopener">Windows 검사 확인</a></p>
 <p id="news-summary"></p>
 <div style="overflow:auto"><table><thead><tr><th>공식 자료</th><th>최근 성공</th><th>상태</th><th>최근 변경 감지</th></tr></thead><tbody id="news-rows"></tbody></table></div>
 <details><summary>설정 갱신 이력</summary><pre id="news-history"></pre></details>
@@ -120,6 +141,25 @@ HTML_M6 = f"""<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>
 <strong>📜 최근 업데이트 이력 (7일/30일 철칙 기록)</strong>
 <div id="hist-box" style="margin-top:8px;font-size:12.5px"></div></div></div>
 <script>{core.COMMON_TIP_AND_HELP_JS}
+const pick=document.getElementById('artpick');
+for(let n=1;n<=18;n++)pick.add(new Option('묶음 '+n,n));
+async function artLoad(run){{
+ const msg=document.getElementById('artmsg'),btn=document.getElementById('artbtn');
+ btn.disabled=true;
+ try{{
+ let data=await apiJson('/api/m6/pictures');
+ const wanted=Number(pick.value);
+ if(run)for(let n=1;n<=18;n++){{
+ if(wanted? n!==wanted:data.packs.includes(n))continue;
+ msg.textContent='묶음 '+n+' 받는 중…';
+ data=await apiJson('/api/m6/pictures',{{method:'POST',headers:{{'Content-Type':'application/json','X-Neulbom':'art'}},body:JSON.stringify({{n}})}});
+ }}
+ msg.textContent='저장된 그림 '+(100+data.packs.length*50)+' / 1,000장 · 게임에서 그림책을 다시 여세요.';
+ }}catch(e){{msg.textContent='받기 실패 · 연결과 저장 공간을 확인하고 다시 받기를 누르세요.';}}
+ finally{{btn.disabled=false;}}
+}}
+artLoad(false);
+
 async function checkNews(run=false){{
  const btn=document.getElementById('check-news'), summary=document.getElementById('news-summary');
  if(run)btn.disabled=true;
@@ -193,6 +233,8 @@ class M6Handler(BaseHTTPRequestHandler):
             return self._reply(200, page, "text/html")
         if p == "/api/m6/news":
             return self._json(200, news_state())
+        if p == "/api/m6/pictures":
+            return self._json(200,pictures())
         if p == "/api/m6/rates":
             return self._json(200, {"ok":True,"rates":rates.status()})
         if p == "/api/m6/state":
@@ -213,6 +255,13 @@ class M6Handler(BaseHTTPRequestHandler):
                 if not rates.LOCK.locked():
                     threading.Thread(target=rates.refresh,args=(True,),daemon=True).start()
                 return self._json(200, news_state(True))
+            if p == "/api/m6/pictures":
+                if self.client_address[0]!="127.0.0.1" or self.headers.get("X-Neulbom")!="art":
+                    return self._json(403,dict(ok=False,error="로컬 전용"))
+                try:
+                    return self._json(200,pictures(body.get("n",0)))
+                except (ValueError,OSError):
+                    return self._json(400,dict(ok=False,error="그림 받기 또는 검사 실패"))
             if p == "/api/m6/rates":
                 if self.client_address[0]!="127.0.0.1":
                     return self._json(403, {"ok":False,"error":"로컬 전용"})

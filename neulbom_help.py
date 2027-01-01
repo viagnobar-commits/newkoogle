@@ -105,6 +105,7 @@ ly-key 유료 서비스에 사용할 키입니다. 다른 사람에게 공유하
 ly-bud 유료 생성의 하루 예산을 달러로 입력합니다.
 ly-p 원하는 음악의 특징을 입력합니다.
 u-chk 검사할 공개 주소를 입력합니다. 인증 정보는 제외하세요.
+artpick 50장씩 받거나 누락된 묶음을 모두 받습니다. 다운로드 후 그림책을 다시 여세요.
 rb-file 직전 백업으로 되돌릴 모듈을 선택합니다.""".splitlines())
 ACTIONS={"전체 확인":"GitHub 정식 버전과 공식 자료와 수가·설정·도움말을 조회합니다. 프로그램을 바로 실행하지 않습니다.",
 "지금 확인":"장기요양 수가표와 고시 변경을 확인합니다.",
@@ -189,7 +190,7 @@ def check():
 def content():
     try:
         d=read()
-        return "v40.3 · 안내 "+str(d.get("revision","기본")),d.get("pages",{})
+        return "v40.4 · 안내 "+str(d.get("revision","기본")),d.get("pages",{})
     except Exception:
         return "도움말 검증 실패 · 기본 안내",{}
 
