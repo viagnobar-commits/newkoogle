@@ -15,10 +15,27 @@ class Games(unittest.TestCase):
             for n,b in pairs: z.writestr(n,b)
         return p
     def test_bad_members(self):
-        for n in ("../other","/absolute","C:/file","a\\b","a/../b"):
+        for n in ("../other","/absolute","C:/file","a/../b"):
             with self.subTest(n=n):
                 p=self.zip("x.zip",[(n,"x")])
                 with zipfile.ZipFile(p) as z, self.assertRaises(ValueError): game.check_members(z)
+    def test_raw_windows_backslash(self):
+        # zipfile itself rewrites slashes when creating a ZIP on Windows.
+        # Forge the raw filename bytes in both local and central headers
+        # without changing their lengths; verify the reader's raw-name guard.
+        p=self.zip("x.zip",[("a/b","x")])
+        raw=p.read_bytes()
+        self.assertEqual(raw.count(b"a/b"),2)
+        p.write_bytes(raw.replace(b"a/b",b"a\\b"))
+        with zipfile.ZipFile(p) as z, self.assertRaises(ValueError):
+            game.check_members(z)
+    def test_raw_nul(self):
+        p=self.zip("x.zip",[("a/b","x")])
+        raw=p.read_bytes()
+        self.assertEqual(raw.count(b"a/b"),2)
+        p.write_bytes(raw.replace(b"a/b",b"a\x00b"))
+        with zipfile.ZipFile(p) as z, self.assertRaises(ValueError):
+            game.check_members(z)
     def test_case_collision(self):
         p=self.zip("x.zip",[("A","x"),("a","y")])
         with zipfile.ZipFile(p) as z, self.assertRaises(ValueError): game.check_members(z)

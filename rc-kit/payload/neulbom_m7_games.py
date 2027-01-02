@@ -66,6 +66,12 @@ def check_members(archive):
     seen = set()
     for i in members:
         name = i.filename
+        # ZipInfo on Windows normalizes backslashes before exposing filename;
+        # orig_filename preserves the raw decoded name. Reject normalization,
+        # including NUL truncation, instead of validating only the sanitized alias.
+        raw_name = i.orig_filename
+        if raw_name != name or "\\" in raw_name or "\x00" in raw_name:
+            raise ValueError("안전하지 않은 ZIP 원본 경로")
         parts = PurePosixPath(name).parts
         mode = stat.S_IFMT(i.external_attr >> 16)
         if (not parts or name.startswith("/") or "\\" in name or
