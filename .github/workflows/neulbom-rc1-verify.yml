@@ -1,0 +1,57 @@
+# DRAFT: copy to .github/workflows on approved isolated verification branch only.
+# This job has no release permission and does not publish the website.
+name: Neulbom 40.5 RC1 Windows verification
+on:
+  push:
+    branches: [neulbom-40.5-rc1-verify]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.5'
+          cache: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+      - name: Build new Windows EXE
+        shell: pwsh
+        working-directory: rc-kit/launcher
+        run: |
+          $env:CGO_ENABLED="0"
+          $env:GOOS="windows"
+          $env:GOARCH="amd64"
+          go test ./...
+          if ($LASTEXITCODE) { throw "Launcher tests failed" }
+          go build -buildvcs=false -trimpath '-ldflags=-s -w' -o ../Neulbom.exe .
+          if ($LASTEXITCODE) { throw "Build failed" }
+      - name: Assemble verified ZIP
+        shell: pwsh
+        run: |
+          python rc-kit/build_rc.py --exe rc-kit/Neulbom.exe --out rc-out --cache rc-cache
+          if ($LASTEXITCODE) { throw "Package assembly failed" }
+      - name: Regression test source (synthetic fixtures only)
+        shell: pwsh
+        run: |
+          & rc-out/Neulbom/runtime/windows-x64/python.exe -c "import sys,unittest; sys.path.insert(0,'rc-kit'); result=unittest.TextTestRunner(verbosity=2).run(unittest.defaultTestLoader.discover('rc-kit',pattern='test_neulbom_review.py')); sys.exit(not result.wasSuccessful())"
+          if ($LASTEXITCODE) { throw "Source regression checks failed" }
+          & rc-out/Neulbom/runtime/windows-x64/python.exe -c "import sys,unittest; sys.path.insert(0,'rc-kit'); result=unittest.TextTestRunner(verbosity=2).run(unittest.defaultTestLoader.discover('rc-kit',pattern='test_games_review.py')); sys.exit(not result.wasSuccessful())"
+          if ($LASTEXITCODE) { throw "Game launcher regression checks failed" }
+      - name: Test extracted candidate from folder with spaces
+        shell: pwsh
+        run: |
+          Expand-Archive rc-out/NEULBOM_v40.5_RC1_Windows_x64_TEST.zip -DestinationPath "verify folder"
+          & "verify folder/Neulbom/verify_rc_windows.ps1" -AppRoot "verify folder/Neulbom"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: neulbom-40.5-rc1-verification
+          path: |
+            rc-out/NEULBOM_v40.5_RC1_Windows_x64_TEST.zip
+            rc-out/SHA256SUMS.txt
