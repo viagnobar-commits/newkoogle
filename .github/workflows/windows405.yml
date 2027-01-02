@@ -1,0 +1,104 @@
+name: Neulbom 40.5 Windows release
+on:
+  push:
+    branches: [neulbom-win64-40.5]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.5'
+          cache: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+      - name: Build new Windows EXE
+        shell: pwsh
+        working-directory: rc-kit/launcher
+        run: |
+          $env:CGO_ENABLED="0"
+          $env:GOOS="windows"
+          $env:GOARCH="amd64"
+          go test ./...
+          if ($LASTEXITCODE) { throw "Launcher tests failed" }
+          go build -buildvcs=false -trimpath '-ldflags=-s -w' -o ../Neulbom.exe .
+          if ($LASTEXITCODE) { throw "Build failed" }
+      - name: Assemble verified ZIP
+        shell: pwsh
+        run: |
+          python rc-kit/build_rc.py --exe rc-kit/Neulbom.exe --out rc-out --cache rc-cache
+          if ($LASTEXITCODE) { throw "Package assembly failed" }
+      - name: Regression test source (synthetic fixtures only)
+        shell: pwsh
+        run: |
+          & rc-out/Neulbom/runtime/windows-x64/python.exe -c "import sys,unittest; sys.path.insert(0,'rc-kit'); result=unittest.TextTestRunner(verbosity=2).run(unittest.defaultTestLoader.discover('rc-kit',pattern='test_neulbom_review.py')); sys.exit(not result.wasSuccessful())"
+          if ($LASTEXITCODE) { throw "Source regression checks failed" }
+          & rc-out/Neulbom/runtime/windows-x64/python.exe -c "import sys,unittest; sys.path.insert(0,'rc-kit'); result=unittest.TextTestRunner(verbosity=2).run(unittest.defaultTestLoader.discover('rc-kit',pattern='test_games_review.py')); sys.exit(not result.wasSuccessful())"
+          if ($LASTEXITCODE) { throw "Game launcher regression checks failed" }
+      - name: Test extracted candidate from folder with spaces
+        shell: pwsh
+        run: |
+          Expand-Archive rc-out/Neulbom_40.5_Win64.zip -DestinationPath "verify folder"
+          & "verify folder/Neulbom/verify_rc_windows.ps1" -AppRoot "verify folder/Neulbom"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: neulbom-40.5-release
+          path: |
+            rc-out/Neulbom_40.5_Win64.zip
+            rc-out/Neulbom_40.5_Source_TXT.zip
+            rc-out/Neulbom.exe
+            rc-out/SHA256SUMS.txt
+
+  publish:
+    needs: verify
+    if: github.ref == 'refs/heads/neulbom-win64-40.5'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: neulbom-40.5-release
+          path: publish-out
+      - name: Verify and publish new release only
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cd publish-out
+          tr -d '\r' < SHA256SUMS.txt | sha256sum -c -
+          tag=neulbom-v40.5
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "A release already exists. Refusing to overwrite it."
+            exit 1
+          fi
+          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" >/dev/null 2>&1; then
+            echo "A tag already exists. Refusing to overwrite it."
+            exit 1
+          fi
+          gh release create "$tag" Neulbom_40.5_Win64.zip Neulbom_40.5_Source_TXT.zip Neulbom.exe SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "늘봄 40.5 Windows x64 공개판" --notes-file ../RELEASE_NOTES.md --draft
+          gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[] | select(.tag_name == "neulbom-v40.5")' > release.json
+          python - <<'PYVERIFY'
+          import json,pathlib,hashlib
+          d=json.load(open("release.json"))
+          assert d["draft"] and d["target_commitish"] in ("neulbom-win64-40.5", __import__("os").environ["GITHUB_SHA"])
+          for n in ("Neulbom_40.5_Win64.zip","Neulbom_40.5_Source_TXT.zip","Neulbom.exe","SHA256SUMS.txt"):
+              a=next(x for x in d["assets"] if x["name"]==n)
+              p=pathlib.Path(n)
+              assert a["state"]=="uploaded" and a["size"]==p.stat().st_size
+              assert a.get("digest")=="sha256:"+hashlib.sha256(p.read_bytes()).hexdigest()
+          print("PUBLIC_RELEASE_ASSETS_VERIFIED")
+          PYVERIFY
+          gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --draft=false --latest
+          gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json url,tagName,isDraft,isPrerelease

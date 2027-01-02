@@ -226,7 +226,7 @@ class ReviewTests(unittest.TestCase):
     def test_windows_release_actual_tag_and_asset_conventions(self):
         def release(tag,pkg):
             return dict(tag_name=tag,draft=False,prerelease=False,assets=[dict(name=pkg,state="uploaded",size=100),dict(name="SHA256SUMS.txt",state="uploaded",size=5)])
-        for tag,pkg,expected in [("neulbom-v40.4","Neulbom_40.4_Win64.zip","현재"),("v40.5","NEULBOM_Windows_v40.5.zip","새 Windows")]:
+        for tag,pkg,expected in [("neulbom-v40.5","Neulbom_40.5_Win64.zip","현재"),("neulbom-v40.4","Neulbom_40.4_Win64.zip","현재"),("v40.6","NEULBOM_Windows_v40.6.zip","새 Windows")]:
             with patch.object(u,"download",return_value=json.dumps(release(tag,pkg)).encode()):
                 self.assertIn(expected,u.windows_release())
         with patch.object(u,"download",return_value=json.dumps(release("neulbom-v40.4","wrong.zip")).encode()):
@@ -297,15 +297,15 @@ class ReviewTests(unittest.TestCase):
     def test_signed_candidate_does_not_execute_and_rejects_old(self):
         candidate=b"raise RuntimeError('never execute downloaded source')\n"
         rel=lambda v:dict(version=v,commit="a"*40,sha256=hashlib.sha256(candidate).hexdigest())
-        u.apply(self.envelope(1,rel("40.4")))
+        u.apply(self.envelope(1,rel("40.5")))
         with patch.object(u,"download") as fetch:
             self.assertIn("준비하지 않음",u.stage_release());fetch.assert_not_called()
-        u.apply(self.envelope(2,rel("40.5")))
+        u.apply(self.envelope(2,rel("40.6")))
         with patch.object(u,"download",return_value=b"wrong"):
             with self.assertRaises(ValueError):u.stage_release()
         with patch.object(u,"download",return_value=candidate):
             self.assertIn("실행/적용 안 함",u.stage_release())
-        self.assertEqual((self.state/"staged"/"NEULBOM_v40.5_All_Source.py.txt").read_bytes(),candidate)
+        self.assertEqual((self.state/"staged"/"NEULBOM_v40.6_All_Source.py.txt").read_bytes(),candidate)
     def test_scheduler_persists_candidate_and_rechecks_care_daily(self):
         changed=[False]
         real_inspect=u.inspect_source

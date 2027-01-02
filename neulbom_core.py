@@ -34,7 +34,7 @@ if getattr(sys, "frozen", False):
 else:
     BASE_DIR = Path(__file__).resolve().parent if "__file__" in globals() else Path.cwd()
 
-NEULBOM_VERSION = "40.4"
+NEULBOM_VERSION = "40.5"
 VAULT_KEY_PATH = BASE_DIR / "neulbom_vault.key"
 UPDATE_LOG_PATH = BASE_DIR / "neulbom_update_policy.json"
 BACKUP_DIR = BASE_DIR / "neulbom_backups"

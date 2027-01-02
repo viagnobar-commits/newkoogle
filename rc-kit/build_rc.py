@@ -1,4 +1,4 @@
-"""Reproducible local/CI candidate assembly. No release or remote writes."""
+"""Reproducible local/CI release assembly. No release or remote writes."""
 import argparse, hashlib, json, shutil, urllib.request, zipfile
 from pathlib import Path
 
@@ -49,13 +49,15 @@ def main():
             if item.filename.startswith("Neulbom/.github/"):continue
             z.extract(item,out)
     app=out/"Neulbom"
-    for source in (HERE/"payload").glob("neulbom_*"):
+    for source in HERE.parent.glob("neulbom_*"):
+        if source.suffix not in (".py",".txt"):continue
         shutil.copyfile(source,app/source.name)
     shutil.copyfile(exe,app/"Neulbom.exe")
     shutil.copytree(HERE/"launcher",app/"launcher_source")
     for name in ["verify_windows_trial.py","04_VERIFY_TRIAL.cmd","graceful_smoke.gd","verify_rc_windows.ps1","README_BUILD_KO.txt","TEST_RESULT.txt","DEPENDENCIES.json"]:
         shutil.copyfile(HERE/name,app/name)
-    (app/"RELEASE_VERSION").write_text("40.5-rc1\n",encoding="utf-8")
+    for name in ["README.md","START_KO.txt","RELEASE_NOTES.md","RELEASE_VERSION"]:
+        shutil.copyfile(HERE.parent/name,app/name)
     engine=checked_download(deps["godot"],cache)
     store=app/"games7"/"portable";store.mkdir(exist_ok=True)
     with zipfile.ZipFile(engine) as z:
@@ -88,9 +90,9 @@ def main():
         for name in z.namelist():
             if name.endswith((".html",".css")):
                 assert (out/name).read_bytes()==z.read(name)
-    manifest={"trial":"40.5-rc1","files":{f.relative_to(app).as_posix():sha(f) for f in sorted(app.rglob("*")) if f.is_file() and f.name!="TRIAL_MANIFEST.json"}}
+    manifest={"release":"40.5","files":{f.relative_to(app).as_posix():sha(f) for f in sorted(app.rglob("*")) if f.is_file() and f.name!="TRIAL_MANIFEST.json"}}
     (app/"TRIAL_MANIFEST.json").write_text(json.dumps(manifest,indent=2),encoding="utf-8")
-    dest=out/"NEULBOM_v40.5_RC1_Windows_x64_TEST.zip"
+    dest=out/"Neulbom_40.5_Win64.zip"
     with zipfile.ZipFile(dest,"w",zipfile.ZIP_DEFLATED,compresslevel=4) as z:
         for f in sorted(app.rglob("*")):
             if f.is_file():z.write(f,f.relative_to(out))
@@ -98,7 +100,19 @@ def main():
         assert z.testzip() is None
         for name,expected in manifest["files"].items():
             assert hashlib.sha256(z.read("Neulbom/"+name)).hexdigest()==expected
-    (out/"SHA256SUMS.txt").write_text(f"{sha(dest)}  {dest.name}\n{sha(exe)}  Neulbom.exe\n")
+    # Linux/source edition: preserve code, TXT mirrors, original game source assets, TV and docs;
+    # omit Windows executables/runtime. No installed media tools or Linux binary are implied.
+    src=out/"Neulbom_40.5_Source_TXT.zip"
+    with zipfile.ZipFile(src,"w",zipfile.ZIP_DEFLATED,compresslevel=4) as z:
+        for f in sorted(app.rglob("*")):
+            if not f.is_file():continue
+            rel=f.relative_to(app)
+            if rel.parts[0]=="runtime" or rel.parts[:2]==("games7","portable") or f.suffix.lower()==".exe" or rel.name=="TRIAL_MANIFEST.json":continue
+            z.write(f,f.relative_to(out))
+    with zipfile.ZipFile(src) as z:assert z.testzip() is None
+    shutil.copyfile(exe,out/"Neulbom.exe")
+    files=[dest,src,out/"Neulbom.exe"]
+    (out/"SHA256SUMS.txt").write_text("".join(f"{sha(f)}  {f.name}\n" for f in files),encoding="ascii")
     print("CANDIDATE_ZIP_PASS",len(manifest["files"]),dest.stat().st_size,sha(dest))
 
 if __name__=="__main__":main()

@@ -22,7 +22,7 @@ from urllib.parse import urlsplit
 
 import neulbom_core as core
 
-M5_VERSION = "40.4"
+M5_VERSION = "40.5"
 DEFAULT_PORT = core.PORTS["m5"]
 BASELINE_PATH = core.BASE_DIR / "neulbom_m5_baseline.json"
 QUARANTINE_DIR = core.BASE_DIR / "neulbom_quarantine"

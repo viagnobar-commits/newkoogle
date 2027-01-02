@@ -11,6 +11,7 @@ import argparse
 import json
 import os
 import py_compile
+import re
 import shutil
 import threading
 import time
@@ -22,19 +23,30 @@ import neulbom_core as core
 import neulbom_updates as updates
 import neulbom_rates as rates
 
-M6_VERSION = "40.4"
+M6_VERSION = updates.REVIEW_VERSION
 DEFAULT_PORT = core.PORTS["m6"]
 SERVER_REF = {"server": None}
 
 
 def export_all_to_txt() -> dict:
     """늘봄 전 모듈(.py)을 동일한 .txt 사본으로 일괄 생성/동기화합니다."""
-    exported = []
-    for p in sorted(core.BASE_DIR.glob("neulbom_*.py")):
-        txt_p = p.with_suffix(".txt")
-        core.atomic_write_bytes(txt_p, p.read_bytes())
-        exported.append(txt_p.name)
-    return {"ok": True, "count": len(exported), "files": exported}
+    with SOURCE_WRITE_LOCK:
+        sources=[]
+        for p in sorted(core.BASE_DIR.glob("neulbom_*.py")):
+            txt_p=p.with_suffix(".txt")
+            if (p.is_symlink() or txt_p.is_symlink() or not p.is_file()
+                    or p.stat().st_size>5_000_000 or (txt_p.exists() and not txt_p.is_file())):
+                raise ValueError("소스 또는 TXT 경로 확인 필요: "+p.name)
+            data=p.read_bytes()
+            compile(data,p.name,"exec")
+            sources.append((p,txt_p,data))
+        exported=[]
+        for p,txt_p,data in sources:
+            if p.read_bytes()!=data:raise ValueError("동시 수정 감지: "+p.name)
+            core.atomic_write_bytes(txt_p,data)
+            if txt_p.read_bytes()!=data:raise OSError("TXT 저장 확인 실패: "+txt_p.name)
+            exported.append(txt_p.name)
+        return {"ok":True,"count":len(exported),"files":exported}
 
 
 def stage_and_apply_local(filename: str, new_code: str, note: str = "로컬 수동 업데이트") -> dict:
@@ -70,19 +82,41 @@ def stage_and_apply_local(filename: str, new_code: str, note: str = "로컬 수�
     return {"ok": True, "file": fname, "sha256": core.sha256_file(target)[:16], "policy": pol}
 
 
+SOURCE_WRITE_LOCK=threading.Lock()
+
 def rollback_module(filename: str) -> dict:
-    fname = Path(filename).name
-    bak = core.BACKUP_DIR / f"{fname}_latest_good"
-    if not bak.exists():
-        return {"ok": False, "error": f"{fname}의 직전 정상 백업본이 없습니다."}
-    target = core.BASE_DIR / fname
-    try:
-        compile(bak.read_bytes(), fname, "exec")
-    except Exception as e:
-        return {"ok": False, "error": f"백업 문법 오류: {e}"}
-    core.atomic_write_bytes(target, bak.read_bytes())
-    core.atomic_write_bytes(target.with_suffix(".txt"), target.read_bytes())
-    return {"ok": True, "message": f"{fname} 및 .txt 사본을 직전 백업으로 롤백했습니다."}
+    if not isinstance(filename,str) or not re.fullmatch(r"neulbom_[a-z0-9_]+[.]py",filename):
+        return {"ok":False,"error":"허용된 모듈 소스 파일만 롤백할 수 있습니다."}
+    fname=filename
+    with SOURCE_WRITE_LOCK:
+        bak=core.BACKUP_DIR/f"{fname}_latest_good"
+        target=core.BASE_DIR/fname
+        mirror=target.with_suffix(".txt")
+        if any(p.is_symlink() for p in (bak,target,mirror,core.BACKUP_DIR)) or not bak.is_file() or not target.is_file():
+            return {"ok":False,"error":"백업 또는 원본 경로를 확인하세요."}
+        try:
+            if any(p.is_file() and p.stat().st_size>5_000_000 for p in (bak,target,mirror)):
+                raise ValueError("파일 크기")
+            data=bak.read_bytes()
+            compile(data,fname,"exec")
+            previous=target.read_bytes()
+            previous_txt=mirror.read_bytes() if mirror.is_file() else None
+        except (OSError,ValueError,SyntaxError):
+            return {"ok":False,"error":"백업 원본 또는 문법 검증 실패"}
+        try:
+            core.atomic_write_bytes(target,data)
+            core.atomic_write_bytes(mirror,data)
+            if target.read_bytes()!=data or mirror.read_bytes()!=data:
+                raise OSError("저장 검증 실패")
+        except OSError:
+            recovered=True
+            for path,old in ((target,previous),(mirror,previous_txt)):
+                try:
+                    if old is None:path.unlink(missing_ok=True)
+                    else:core.atomic_write_bytes(path,old)
+                except OSError:recovered=False
+            return {"ok":False,"error":"롤백 실패 · "+("직전 파일 복구 완료" if recovered else "복구 확인 필요, 백업 보존")}
+        return {"ok":True,"message":f"{fname} 및 .txt 사본을 직전 백업으로 롤백했습니다."}
 
 
 import hashlib
@@ -114,11 +148,14 @@ HTML_M6 = f"""<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>
 <button id="artbtn" type="button" onclick="artLoad(true)" title="선택한 묶음을 내려받고 검사한 후 저장합니다.">받기</button>
 <p id="artmsg" role="status"></p></div><div class="panel"><strong>공식 자료 · 서명 설정 · 도움말</strong>
 <button class="primary" id="check-news" onclick="checkNews(true)">전체 확인</button>
-<a href="https://github.com/viagnobar-commits/newkoogle/archive/refs/heads/neulbom-win64-40.4.zip" target="_blank" rel="noopener noreferrer" title="Windows ZIP과 검증용 SHA256SUMS.txt를 확인합니다">40.4 ZIP 다운로드</a> · <a href="https://github.com/viagnobar-commits/newkoogle/releases" target="_blank" rel="noopener noreferrer">이전 버전</a>
-<p>2027년 수가 적용 여부는 아래 수가표 상태를 확인하세요. 자료 조회만으로 금액이 적용되지는 않습니다. <a href="https://github.com/viagnobar-commits/newkoogle/tree/neulbom-win64-40.4" target="_blank" rel="noopener">늘봄 40.4</a></p>
+<a href="https://github.com/viagnobar-commits/newkoogle/releases/download/neulbom-v40.5/Neulbom_40.5_Win64.zip" target="_blank" rel="noopener noreferrer" title="Windows ZIP과 검증용 SHA256SUMS.txt를 확인합니다">40.5 ZIP 다운로드</a> · <a href="https://github.com/viagnobar-commits/newkoogle/releases" target="_blank" rel="noopener noreferrer">이전 버전</a>
+<p>2027년 수가 적용 여부는 아래 수가표 상태를 확인하세요. 자료 조회만으로 금액이 적용되지는 않습니다. <a href="https://github.com/viagnobar-commits/newkoogle/tree/neulbom-win64-40.5" target="_blank" rel="noopener">늘봄 40.5</a></p>
 <p>모듈 7 · 합팩 4.4 / Godot 4.8 · 시작 시 게임 파일 자동 점검 및 복구 · <a href="https://github.com/viagnobar-commits/newkoogle/actions/workflows/windows404.yml" target="_blank" rel="noopener">Windows 검사 확인</a></p>
 <p id="news-summary"></p>
 <div style="overflow:auto"><table><thead><tr><th>공식 자료</th><th>최근 성공</th><th>상태</th><th>최근 변경 감지</th></tr></thead><tbody id="news-rows"></tbody></table></div>
+<details><summary>최신 문서 · 개선 검토</summary>
+<p id="review-summary" role="status"></p>
+<div id="review-docs"></div><div id="review-list"></div></details>
 <details><summary>설정 갱신 이력</summary><pre id="news-history"></pre></details>
 <small>문서 변경은 검토 알림입니다. 서명이 확인된 설정만 적용하며 프로그램과 개인 구독은 덮어쓰지 않습니다.</small></div>
 <div class="panel"><strong>장기요양 수가 · 제공일 자동 적용</strong>
@@ -173,21 +210,73 @@ async function checkNews(run=false){{
  const tr=root.insertRow(),a=document.createElement('a');
  a.href=item.url;a.target='_blank';a.rel='noopener noreferrer';a.textContent=item.label;a.style.color='#82b9ff';tr.insertCell().append(a);
  const row=(s.sources||{{}})[item.id]||{{}};
- for(const v of [row.success||'-',(row.result||'대기')+(row.token&&row.token.length<50?' · '+row.token:''),row.changed||'-'])tr.insertCell().textContent=v;
+ for(const v of [row.success||'-',(row.result||'대기')+(row.token&&row.token.length<50?' · '+row.token:'')+(row.scope_notice?' · '+row.scope_notice:''),row.changed||'-'])tr.insertCell().textContent=v;
  }}
  document.getElementById('news-history').textContent=(s.history||[]).join('\\n');
+ renderReview(s);
  if(d.started){{setTimeout(()=>checkNews(),1000);for(const ms of [1000,5000,15000])setTimeout(()=>rateCheck(false),ms);}}
  }}catch(e){{summary.textContent=e.message;btn.disabled=false;}}
+}}
+function renderReview(s){{
+ const r=s.review||{{}};
+ document.getElementById('review-summary').textContent=r.state_error?(r.version||'')+' · '+r.notice:(r.version||'')+' · 검토 필요 '+(r.pending||0)+'건 / 확인 '+(r.reviewed||0)+'건'+(r.overflow?' · 보관 한도 초과 '+r.overflow+'건':'')+' · '+(r.notice||'');
+ const docs=document.getElementById('review-docs');docs.replaceChildren();
+ for(const row of Object.values(s.sources||{{}})){{
+  if(!row.documents?.length)continue;
+  const line=document.createElement('p');line.textContent=row.label+(row.evidence_url?' · '+row.evidence_url:'')+' (최근 성공 '+(row.success||'미확인')+') · '+row.documents.slice(0,3).map(d=>d.title+' ['+(d.published?'게시 '+d.published:d.registered?'등록 '+d.registered:'게시일 미확인')+']').join(' / ');
+  docs.append(line);
+ }}
+ const list=document.getElementById('review-list');
+ const openIds=new Set([...list.querySelectorAll('details[open]')].map(d=>d.dataset.reviewId));
+ list.replaceChildren();
+ if(r.state_error)return;
+ const queue=(s.review_queue||[]).slice().sort((a,b)=>Number(b.state==='검토 필요')-Number(a.state==='검토 필요'));
+ for(const p of queue){{
+
+  const item=document.createElement('div');item.style.borderTop='1px solid var(--line)';item.style.padding='8px 0';
+  const title=document.createElement('strong');title.textContent=p.label+' · '+p.observed_at+' · '+p.state;
+  const action=document.createElement('p');action.textContent=p.action;
+  const evidence=document.createElement('details'),caption=document.createElement('summary');
+  caption.textContent='관찰 목록: 추가 '+(p.new_document_count||0)+'건 / 제외 '+(p.removed_document_count??'기록 없음')+'건 / 제목·게시/등록일 변경 '+(p.modified_document_count??'기록 없음')+'건';
+  evidence.dataset.reviewId=p.id;evidence.open=openIds.has(p.id);evidence.append(caption);
+  const detail=(label,d)=>{{
+   const line=document.createElement('p');line.style.overflowWrap='anywhere';
+   line.textContent=label+' '+d.title+' ['+(d.published?'게시 '+d.published:d.registered?'등록 '+d.registered:'게시일 미확인')+'] · '+d.url;
+   evidence.append(line);
+  }};
+  for(const d of p.new_documents||[])detail('추가',d);
+  for(const d of p.removed_documents||[])detail('제외',d);
+  for(const d of p.modified_documents||[]){{detail('변경 전',d.before);detail('변경 후',d.after);}}
+  const explanation=document.createElement('p');explanation.textContent=(p.evidence_notice||'이전 검토 기록에는 추가 링크만 보관되어 있습니다.')+' 각 유형 최대 8건 표시.';
+  evidence.append(explanation);
+  if(p.previous_digest&&p.current_digest){{
+   const hashes=document.createElement('p');hashes.style.overflowWrap='anywhere';hashes.textContent='내용 지문: '+p.previous_digest+' → '+p.current_digest;evidence.append(hashes);
+  }}
+  const checks=document.createElement('p');checks.textContent='소스 점검: '+(p.static_checks||[]).map(c=>c.file+' ['+c.syntax+' / '+c.mirror+']').join(' · ');
+  const tests=document.createElement('p');tests.textContent='기능·회귀 시험: '+p.regression+' · '+(p.tests_required||[]).join(' / ');
+  item.append(title,action,evidence,checks,tests);
+  if(p.state==='검토 필요'){{
+   const b=document.createElement('button');b.type='button';b.textContent='검토 확인 기록';
+   b.addEventListener('click',async()=>{{
+    if(!confirm('검토했다는 기록만 저장합니다. 프로그램이나 수가는 적용하지 않습니다. 계속할까요?'))return;
+    b.disabled=true;
+    try{{const d=await apiJson('/api/m6/review_seen',{{method:'POST',headers:{{'Content-Type':'application/json','X-Neulbom':'review'}},body:JSON.stringify({{id:p.id,confirmed:true}})}});toast(d.notice);await checkNews();}}
+    catch(e){{toast(e.message);b.disabled=false;}}
+   }});item.append(b);
+  }}
+  list.append(item);
+ }}
+ if(!queue.length){{const note=document.createElement('p');note.textContent='변경 후보 없음 또는 최초 관찰 대기. 자료 조회 실패 여부를 위 표에서 확인하세요.';list.append(note);}}
 }}
 checkNews();setInterval(()=>checkNews(),10000);
 async function rateCheck(manual=true){{const out=document.getElementById('rstate');try{{
 const s=(await apiJson('/api/m6/rates',manual?{{method:'POST',headers:{{'Content-Type':'application/json'}},body:'{{}}'}}:{{}})).rates;
-out.textContent=[s.coverage?.message,s.verifier,s.message||'첫 조회 대기','마지막 조회 '+(s.checked||'없음')+' · 마지막 서명본 확인 '+(s.revision&&s.success?s.success:'없음')+' · 버전 '+(s.revision||0),s.law,s.notice,s.audit,...(s.tables||[]).map(t=>t.start+' '+t.notice+' '+t.source+' '+JSON.stringify(t.references||{{}}))].filter(Boolean).join('\\n');
+out.textContent=[s.coverage?.message,s.verifier,s.message||'첫 조회 대기','마지막 조회 '+(s.checked||'없음')+' · 마지막 서명본 확인 '+(s.revision&&s.success?s.success:'없음')+' · 버전 '+(s.revision||0),s.law,s.law_source?'최근 확인된 고시 본문 '+s.law_source:'',s.notice,s.audit,...(s.tables||[]).map(t=>t.start+' '+t.notice+' '+t.source+' '+JSON.stringify(t.references||{{}}))].filter(Boolean).join('\\n');
 }}catch(e){{out.textContent=e.message;}}}}
 rateCheck(false);setInterval(()=>rateCheck(false),60000);
-async function load(){{const d=await apiJson('/api/m6/state');const p=d.policy;document.getElementById('pol-info').textContent=`마지막 업데이트: ${{p.last_update_str}} | 주간(7일) 잔여: ${{p.weekly_remaining_days}}일 | 월간(30일) 잔여: ${{p.monthly_remaining_days}}일`;document.getElementById('hist-box').innerHTML=(p.history||[]).map(h=>`<div style="padding:4px 0;border-bottom:1px solid var(--line)">[${{h.ts}}] <b>${{h.ver}}</b> — ${{h.note}}</div>`).join('');}}
-async function exportTxt(){{const d=await apiJson('/api/m6/export_txt',{{method:'POST',headers:{{'Content-Type':'application/json'}},body:'{{}}'}});toast(`.TXT 사본 ${{d.count}}개 동기화 완료`);}}
-async function doRollback(){{const fn=document.getElementById('rb-file').value;if(!confirm(fn+' 파일을 직전 정상 백업본으로 롤백할까요?'))return;try{{const d=await apiJson('/api/m6/rollback',{{method:'POST',headers:{{'Content-Type':'application/json'}},body:JSON.stringify({{file:fn}})}});toast(d.message||'롤백 완료');load();}}catch(e){{toast(e.message);}}}}
+async function load(){{const d=await apiJson('/api/m6/state');const p=d.policy;document.getElementById('pol-info').textContent=`마지막 업데이트: ${{p.last_update_str}} | 주간(7일) 잔여: ${{p.weekly_remaining_days}}일 | 월간(30일) 잔여: ${{p.monthly_remaining_days}}일`;const history=document.getElementById('hist-box');history.replaceChildren();for(const h of p.history||[]){{const line=document.createElement('div');line.style.padding='4px 0';line.style.borderBottom='1px solid var(--line)';line.textContent='['+h.ts+'] '+h.ver+' — '+h.note;history.append(line);}}}}
+async function exportTxt(){{const d=await apiJson('/api/m6/export_txt',{{method:'POST',headers:{{'Content-Type':'application/json','X-Neulbom':'source-write'}},body:'{{}}'}});toast(`.TXT 사본 ${{d.count}}개 동기화 완료`);}}
+async function doRollback(){{const fn=document.getElementById('rb-file').value;if(!confirm(fn+' 파일을 직전 정상 백업본으로 롤백할까요?'))return;try{{const d=await apiJson('/api/m6/rollback',{{method:'POST',headers:{{'Content-Type':'application/json','X-Neulbom':'source-write'}},body:JSON.stringify({{file:fn}})}});toast(d.message||'롤백 완료');load();}}catch(e){{toast(e.message);}}}}
 load();
 </script></body></html>"""
 
@@ -227,6 +316,7 @@ class M6Handler(BaseHTTPRequestHandler):
         if p == "/":
             page = core.inject_help_and_tip(HTML_M6, "모듈 6 · 전체 모듈 업데이트", [
                 "전체 확인에서 최신 도움말, 설정, 수가와 문서 변경을 확인합니다.",
+                "최신 문서 · 개선 검토에서 추가·제외·제목/날짜 변경, 영향 모듈, 문법/PY·TXT와 별도 시험을 확인하세요. 검토 확인은 적용 승인이 아닙니다.",
                 "모든 수정 적용 전 py_compile 문법 검증과 _latest_good 자동 백업을 수행합니다.",
                 "상단에서 모듈을 고른 뒤 [↩ 직전 백업 롤백] 버튼을 누르면 직전 정상 백업본과 .txt 사본을 함께 복원합니다.",
             ])
@@ -246,6 +336,27 @@ class M6Handler(BaseHTTPRequestHandler):
             return self._json(403, {"ok": False, "error": "127.0.0.1 전용"})
         p = urlsplit(self.path).path
         try:
+            if p == "/api/m6/review_seen":
+                host=self.headers.get("Host","")
+                origin=self.headers.get("Origin")
+                if (self.client_address[0]!="127.0.0.1" or host.split(":")[0] not in ("127.0.0.1","localhost")
+                        or (origin and origin!="http://"+host) or self.headers.get("Sec-Fetch-Site") in ("cross-site","same-site")
+                        or self.headers.get("X-Neulbom")!="review" or self.headers.get_content_type()!="application/json"):
+                    return self._json(403,{"ok":False,"error":"로컬 검토 확인만 허용합니다."})
+                try:
+                    body=core.read_json_body(self,max_bytes=1024)
+                    if not isinstance(body,dict) or body.get("confirmed") is not True:
+                        return self._json(400,{"ok":False,"error":"검토 확인이 필요합니다."})
+                    return self._json(200,updates.review_seen(body.get("id")))
+                except (ValueError,RuntimeError,TypeError):
+                    return self._json(409,{"ok":False,"error":"후보 번호 또는 자동 점검 상태를 확인하세요."})
+            if p in ("/api/m6/export_txt","/api/m6/rollback"):
+                host=self.headers.get("Host","")
+                origin=self.headers.get("Origin")
+                if (self.client_address[0]!="127.0.0.1" or host.split(":")[0] not in ("127.0.0.1","localhost")
+                        or (origin and origin!="http://"+host) or self.headers.get("Sec-Fetch-Site") in ("cross-site","same-site")
+                        or self.headers.get("X-Neulbom")!="source-write" or self.headers.get_content_type()!="application/json"):
+                    return self._json(403,{"ok":False,"error":"로컬 소스 유지관리 요청만 허용합니다."})
             body = core.read_json_body(self)
             if p == "/api/m6/news":
                 if self.client_address[0]!="127.0.0.1":

@@ -17,7 +17,7 @@ import neulbom_m7_games as games
 import neulbom_updates as updates
 import neulbom_launcher as launcher
 
-HUB_VERSION = "40.4"
+HUB_VERSION = "40.5"
 DEFAULT_PORT = core.PORTS["hub"]
 STATE_PATH = core.BASE_DIR / "neulbom_hub_state.json"
 LOCK = threading.Lock()
@@ -65,7 +65,10 @@ def stop_all_modules(clear_auto: bool = True) -> dict:
                 try: p.wait(timeout=5)
                 except subprocess.TimeoutExpired: p.kill(); p.wait()
                 stopped += 1
-    return {"ok": True, "stopped": stopped, "message": f"실행 중인 모듈 {stopped}개를 안전 종료했습니다."}
+    if clear_auto and games.running():
+        return {"ok": False, "stopped": stopped,
+                "message": f"모듈 {stopped}개 종료 · 게임 종료 미확인, 게임 창에서 직접 종료하세요."}
+    return {"ok": True, "stopped": stopped, "message": f"실행 중인 모듈 {stopped}개를 종료했습니다."}
 
 
 def start_one_module(mod_id: str) -> dict:

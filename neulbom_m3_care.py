@@ -25,7 +25,7 @@ from urllib.parse import urlsplit, parse_qs
 import neulbom_core as core
 import neulbom_rates as rates
 
-M3_VERSION = "40.4"
+M3_VERSION = "40.5"
 DEFAULT_PORT = core.PORTS["m3"]
 DB_PATH = core.BASE_DIR / "neulbom_m3_care.sqlite3"
 LOCK = threading.Lock()

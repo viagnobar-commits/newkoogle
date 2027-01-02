@@ -10,7 +10,7 @@ import (
 	"strings"
 )
 
-const version = "40.5-rc1"
+const version = "40.5"
 
 func commandArgs(args []string) ([]string, error) {
 	mode := "--core-only"
